@@ -1,10 +1,8 @@
 ---
 # yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/cilium.io/ciliumnetworkpolicy_v2.json
-# Baseline per-namespace ingress policy (AUDIT MODE: enableDefaultDeny=false).
-# Selects all pods in the namespace so pods without a dedicated CiliumNetworkPolicy
-# still enter Cilium policy auditing and emit Hubble PolicyVerdict (match="all") metrics.
-# Match selector is a non-existent label so zero traffic matches at tier 200; when
-# enableDefaultDeny is flipped to true, this acts as a strict default-deny-ingress.
+# ENFORCED default-deny (d5bf0ed, 2026-11-16): the allow rule below intentionally matches nothing
+# (non-existent io.cilium.policy/audit-noop label), so this component is a strict default-deny for
+# ingress on every endpoint it selects. Open paths with per-app allow CNPs. (#2054)
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
@@ -17,11 +15,9 @@ spec:
             io.cilium.policy/audit-noop: "true"
 ---
 # yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/cilium.io/ciliumnetworkpolicy_v2.json
-# Baseline per-namespace egress policy (AUDIT MODE: enableDefaultDeny=false).
-# Selects all pods in the namespace so pods without a dedicated CiliumNetworkPolicy
-# still enter Cilium policy auditing and emit Hubble PolicyVerdict (match="all") metrics.
-# Match selector is a non-existent label so zero traffic matches at tier 200; when
-# enableDefaultDeny is flipped to true, this acts as a strict default-deny-egress.
+# ENFORCED default-deny (d5bf0ed, 2026-11-16): the allow rule below intentionally matches nothing
+# (non-existent io.cilium.policy/audit-noop label), so this component is a strict default-deny for
+# egress on every endpoint it selects. Open paths with per-app allow CNPs. (#2054)
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
