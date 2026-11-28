@@ -1,10 +1,6 @@
 ---
 # yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/cilium.io/ciliumnetworkpolicy_v2.json
-# AUDIT MODE (#1539): every policy below sets spec.enableDefaultDeny to false so
-# the selected endpoints do NOT enter default-deny. The rules are computed and
-# their matches are visible in Hubble, but non-matching traffic still passes.
-# Enforcement is flipped on in a follow-up PR per namespace once the allow-list
-# is validated against observed traffic.
+# ENFORCED default-deny: d5bf0ed (2026-11-16) removed the audit opt-outs from all CNPs.
 # Allow the atuin HTTP surface (app-template port 80, /healthz):
 #   - from the envoy-internal HTTPRoute (atuin.${SECRET_DOMAIN}) proxies in the
 #     network namespace;

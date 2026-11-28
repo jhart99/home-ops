@@ -1,9 +1,7 @@
 # yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/cilium.io/ciliumnetworkpolicy_v2.json
-# AUDIT MODE (#1539): every policy below sets enableDefaultDeny to false - the selected
-# endpoints stay default-allow while the allow-list is validated in Hubble. Enforcement
-# is flipped on in a follow-up PR for this namespace.
+# ENFORCED default-deny: d5bf0ed (2026-11-16) removed the audit opt-outs from all CNPs.
 # NOTE: the policy.cilium.io/audit-mode annotation is deliberately omitted here - it is
-# not a Cilium feature (marker-only); enableDefaultDeny below is the functional control.
+# not a Cilium feature (marker-only) and the policies are enforced default-deny.
 ---
 # agentmemory embeds memories through LiteLLM (OPENAI_BASE_URL -> litellm:4000).
 apiVersion: cilium.io/v2

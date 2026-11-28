@@ -1,9 +1,7 @@
 # yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/cilium.io/ciliumnetworkpolicy_v2.json
-# AUDIT MODE (#1539): every policy below sets enableDefaultDeny to false - the
-# endpoints stay default-allow while the allow-list is validated in Hubble.
-# Enforcement flips in a follow-up PR for this namespace. The
-# policy.cilium.io/audit-mode annotation is deliberately omitted: it is not a
-# Cilium feature (GitOps marker only) - enableDefaultDeny is the real control.
+# ENFORCED default-deny: d5bf0ed (2026-11-16) removed the audit opt-outs from all CNPs.
+# The policy.cilium.io/audit-mode annotation is deliberately omitted: it is not a
+# Cilium feature (GitOps marker only).
 # authentik: DNS + CNPG postgres + SMTP via smtp-relay + gateway ingress.
 # fullnameOverride: authentik -> app.kubernetes.io/name: authentik on server AND worker.
 ---

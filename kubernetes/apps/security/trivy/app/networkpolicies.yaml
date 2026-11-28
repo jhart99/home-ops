@@ -1,5 +1,5 @@
 # yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/cilium.io/ciliumnetworkpolicy_v2.json
-# AUDIT MODE (#1539): enableDefaultDeny false on every policy - observation only.
+# ENFORCED default-deny: d5bf0ed (2026-11-16) removed the audit opt-outs from all CNPs.
 # trivy-operator: heavy k8s-api consumer; scan jobs + node collector are separate
 # pods with their own labels - TODO(enforce phase): extend selectors to scan-job
 # pods once their labels are confirmed in Hubble.
