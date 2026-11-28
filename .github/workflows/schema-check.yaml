@@ -8,12 +8,14 @@ on:
     paths:
       - "kubernetes/apps/**"
       - "scripts/check-schemas.py"
+      - "scripts/check-cnp-truth.sh"
       - ".github/workflows/schema-check.yaml"
   pull_request:
     branches: ["main"]
     paths:
       - "kubernetes/apps/**"
       - "scripts/check-schemas.py"
+      - "scripts/check-cnp-truth.sh"
       - ".github/workflows/schema-check.yaml"
 
 concurrency:
@@ -33,3 +35,6 @@ jobs:
 
       - name: Run Schema Check
         run: python3 scripts/check-schemas.py
+
+      - name: Check CNP comment/field truth
+        run: sh scripts/check-cnp-truth.sh
