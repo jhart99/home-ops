@@ -1,0 +1,51 @@
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/cilium.io/ciliumnetworkpolicy_v2.json
+# ENFORCED default-deny: d5bf0ed (2026-11-16) removed the audit opt-outs from all CNPs.
+---
+# flux-operator-mcp dials the kube-apiserver through the kube-api LoadBalancer Service's
+# LB-IPAM address (the Talos control-plane Layer2 VIP 192.168.1.5:6443) per its kubeconfig
+# (secret toolhive-flux). The cluster-wide allow-k8s-api CCNP only covers the
+# default/kubernetes Service and node identities, so the VIP dial was silently dropped
+# under enforcement (#2022). Follow-up: repoint the kubeconfig to
+# https://kubernetes.default.svc so this CNP can be dropped. ToolHive proxy -> backend pod
+# ingress on 8080 is covered by the intra-namespace allow.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: flux-mcp-allow-egress
+  namespace: ai
+spec:
+  endpointSelector:
+    matchLabels:
+      toolhive-name: flux-operator-mcp
+  egress:
+    # The kube-api LB Service: VIP frontend and its kube-apiserver backends.
+    - toServices:
+        - k8sService:
+            namespace: kube-system
+            serviceName: kube-api
+      toPorts:
+        - ports:
+            - port: "6443"
+              protocol: TCP
+            - port: "443"
+              protocol: TCP
+    # kube-apiserver node identities (same shape as CCNP allow-k8s-api).
+    - toEntities:
+        - kube-apiserver
+        - host
+        - remote-node
+      toPorts:
+        - ports:
+            - port: "6443"
+              protocol: TCP
+            - port: "443"
+              protocol: TCP
+    # Plain-CIDR fallback for the VIP (pre/post-translation plain-IP match).
+    - toCIDR:
+        - 192.168.1.5/32
+      toPorts:
+        - ports:
+            - port: "6443"
+              protocol: TCP
+            - port: "443"
+              protocol: TCP
