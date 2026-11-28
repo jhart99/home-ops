@@ -1,10 +1,14 @@
 # yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/cilium.io/ciliumnetworkpolicy_v2.json
-# AUDIT MODE (#1539): every policy below sets enableDefaultDeny to false - the selected
-# endpoints stay default-allow while the allow-list is validated in Hubble. Enforcement
-# is flipped on in a follow-up PR for this namespace.
+# ENFORCED default-deny: d5bf0ed (2026-11-16) removed the audit opt-outs from all CNPs
+# (the old '# AUDIT MODE (#1539)' header here was stale). Ref #2023.
 ---
-# Talos MCP reaches the Talos API on the node addresses (port 50000). ToolHive proxy
-# runner connects to kube-apiserver and forwards to backend MCP pod on 8080.
+# Talos MCP reaches the Talos API through Service default/talos (port 50000): the Talos
+# ServiceAccount controller generates the talosconfig with endpoint 'talos.default', which
+# resolves to that Service's ClusterIP, and the Service's backends are the control-plane
+# node LAN IPs (EndpointSlice default/talos-ipv4). Cilium enforces egress policy after
+# service translation (backend IP:port), so the Service frontend, the node-identity
+# backends, and plain-CIDR paths are all allowed on 50000/TCP. ToolHive proxy -> backend
+# pod ingress on 8080 is covered by the intra-namespace allow.
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
@@ -15,8 +19,30 @@ spec:
     matchLabels:
       toolhive-name: talos-mcp
   egress:
+    # The dial target: the talos.default Service (ClusterIP frontend and its backends).
+    - toServices:
+        - k8sService:
+            namespace: default
+            serviceName: talos
+      toPorts:
+        - ports:
+            - port: "50000"
+              protocol: TCP
+    # Node-IP backends carry the host/remote-node identity; allow them by entity too
+    # (toCIDR alone does not reliably match cluster-entity identities).
+    - toEntities:
+        - host
+        - remote-node
+      toPorts:
+        - ports:
+            - port: "50000"
+              protocol: TCP
+    # Plain-CIDR fallback: node LAN range plus the current Service ClusterIP (covers
+    # datapaths that evaluate policy before service translation; if the ClusterIP ever
+    # changes, update the /32 or drop it and rely on the toServices rule).
     - toCIDR:
         - 192.168.1.0/24
+        - 10.43.196.9/32
       toPorts:
         - ports:
             - port: "50000"
