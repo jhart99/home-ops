@@ -1,9 +1,5 @@
 # yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/cilium.io/ciliumnetworkpolicy_v2.json
-# AUDIT MODE (#1539): every policy below sets spec.enableDefaultDeny to false so
-# the selected endpoints do NOT enter default-deny. The rules are computed and
-# their matches are visible in Hubble, but non-matching traffic still passes.
-# Enforcement flips on in a follow-up PR for this namespace once the allow-list
-# is validated against observed traffic.
+# ENFORCED default-deny: d5bf0ed (2026-11-16) removed the audit opt-outs from all CNPs.
 # Selector: app.kubernetes.io/instance = cert-manager covers all three pods of
 # the release (the chart sets a distinct app.kubernetes.io/name per component:
 # cert-manager, cainjector, webhook - verified live), so the instance label is
