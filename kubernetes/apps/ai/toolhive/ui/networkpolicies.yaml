@@ -1,7 +1,6 @@
 ---
 # yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/cilium.io/ciliumnetworkpolicy_v2.json
-# AUDIT MODE (#1539): every policy below sets enableDefaultDeny to false - the selected
-# endpoints stay default-allow while the allow-list is validated in Hubble.
+# ENFORCED default-deny: d5bf0ed (2026-11-16) removed the audit opt-outs from all CNPs.
 # Egress: toolhive-registry (port 8080) and OIDC authentication (port 443)
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
