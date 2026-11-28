@@ -5,4 +5,3 @@ kind: Kustomization
 resources:
   - ./mcpserver.yaml
   - ./secret.sops.yaml
-  - ./networkpolicies.yaml
