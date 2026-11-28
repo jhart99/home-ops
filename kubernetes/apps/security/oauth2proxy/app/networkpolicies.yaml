@@ -1,5 +1,5 @@
 # yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/cilium.io/ciliumnetworkpolicy_v2.json
-# AUDIT MODE (#1539): enableDefaultDeny false on every policy - observation only.
+# ENFORCED default-deny: d5bf0ed (2026-11-16) removed the audit opt-outs from all CNPs.
 # oauth2proxy: OIDC client for auth.$SECRET_DOMAIN; listens on 4180.
 ---
 apiVersion: cilium.io/v2
