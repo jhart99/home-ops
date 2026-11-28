@@ -1,11 +1,9 @@
 # yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/cilium.io/ciliumnetworkpolicy_v2.json
-# AUDIT MODE (#1539): enableDefaultDeny is false on every policy below - the
-# endpoint stays default-allow while the allow-list is validated in Hubble.
-# Enforcement is flipped on in a follow-up PR.
+# ENFORCED default-deny: d5bf0ed (2026-11-16) removed the audit opt-outs from all CNPs.
 ---
 # Allow signal-cli egress to Signal infrastructure (HTTPS API, CDN, WebSocket).
 # TODO(enforce phase): tighten from world:443 to specific FQDNs/CIDRs observed
-# in Hubble during the audit window.
+# in Hubble.
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
