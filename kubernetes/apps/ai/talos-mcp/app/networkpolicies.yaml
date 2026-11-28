@@ -37,9 +37,10 @@ spec:
         - ports:
             - port: "50000"
               protocol: TCP
-    # Plain-CIDR fallback: node LAN range plus the current Service ClusterIP (covers
-    # datapaths that evaluate policy before service translation; if the ClusterIP ever
-    # changes, update the /32 or drop it and rely on the toServices rule).
+    # Plain-CIDR fallback: node LAN range plus the current Service ClusterIP.
+    # MAINTENANCE: 10.43.196.9/32 is the ClusterIP of Service default/talos as of
+    # 2026-11-28 — if that Service is ever recreated, update or drop the /32
+    # (the toServices/toEntities rules cover the path).
     - toCIDR:
         - 192.168.1.0/24
         - 10.43.196.9/32
