@@ -22,6 +22,7 @@ spec:
             env:
               LITELLM_LOG: INFO
               LITELLM_MODE: PRODUCTION
+              LITELLM_MIGRATION_DIR: /tmp/litellm-migrations
               REDIS_HOST: litellm-dragonfly.ai.svc.cluster.local
               REDIS_PORT: 6379
               DATABASE_URL:
@@ -43,6 +44,13 @@ spec:
                 spec:
                   failureThreshold: 60
                   periodSeconds: 5
+            securityContext:
+              allowPrivilegeEscalation: false
+              capabilities:
+                drop:
+                  - ALL
+              runAsUser: 65532
+              readOnlyRootFilesystem: true
             resources:
               requests:
                 cpu: 100m
@@ -51,6 +59,12 @@ spec:
                 memory: 2Gi
     defaultPodOptions:
       nodeSelector: { kubernetes.io/arch: amd64 }
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
     service:
       app:
         controller: litellm
@@ -68,3 +82,12 @@ spec:
           - backendRefs:
               - identifier: app
                 port: 4000
+    persistence:
+      tmp:
+        type: emptyDir
+        globalMounts:
+          - path: /tmp
+      app-cache:
+        type: emptyDir
+        globalMounts:
+          - path: /app/.cache
