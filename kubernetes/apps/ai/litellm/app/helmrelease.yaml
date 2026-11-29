@@ -22,6 +22,7 @@ spec:
             env:
               LITELLM_LOG: INFO
               LITELLM_MODE: PRODUCTION
+              LITELLM_MIGRATION_DIR: /tmp/litellm-migrations
               REDIS_HOST: litellm-dragonfly.ai.svc.cluster.local
               REDIS_PORT: 6379
               DATABASE_URL:
