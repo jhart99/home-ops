@@ -40,12 +40,15 @@
    tags allow silent supply-chain injection.
    *Remediation:* pin to digests (Renovate can keep them updated).
 
-6. **Hermes DinD sidecar runs fully privileged as root**
-   `kubernetes/apps/ai/hermes/app/helmrelease.yaml:46-50` runs the `daemon` container with
+6. ~~**Hermes DinD sidecar runs fully privileged as root**~~ ✅ **Resolved**
+   ~~`kubernetes/apps/ai/hermes/app/helmrelease.yaml:46-50` runs the `daemon` container with
    `privileged: true`, `runAsUser: 0`, `allowPrivilegeEscalation: true`. Container escape
-   gives full host access.
-   *Remediation:* consider rootless alternatives (rootless Docker/Podman, Kaniko for
-   builds) to eliminate privileged DinD.
+   gives full host access.~~
+   *Resolution (2026-11-29, #1422):* removed the unused privileged DinD sidecar (`daemon`
+   initContainer, `DOCKER_*` env vars, and `/certs` volume — Hermes uses
+   `terminal.backend: local`), enabled Kubernetes Pod User Namespaces (`hostUsers: false`)
+   on the Hermes pod to isolate `s6-overlay`'s UID 0 from host root, and tightened the `ai`
+   namespace Pod Security Standard from `enforce: privileged` to `enforce: baseline`.
 
 7. **Forgejo runner DinD runs privileged**
    `kubernetes/apps/default/forgejo-runner/app/helmrelease.yaml:68-69` runs the `daemon`

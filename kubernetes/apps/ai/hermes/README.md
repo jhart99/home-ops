@@ -27,18 +27,9 @@
 
 ## Odd Settings Explained
 
-### Docker-in-Docker sidecar (daemon init container)
+### Main container runs as root (UID 0) inside a Pod User Namespace (`hostUsers: false`)
 
-Hermes is a coding agent that needs to run arbitrary code in isolated containers. Rather than requiring access to the host's container runtime, it runs its own Docker daemon as a sidecar. This is implemented as an init container with `restartPolicy: Always` (Kubernetes "sidecar" pattern) so it starts before the main container and stays running.
-
-- Runs **privileged** with `runAsUser: 0` — required for DinD to manage its own filesystem and networking.
-- `DOCKER_TLS_CERTDIR: /certs` tells the DinD daemon to auto-generate TLS certificates. The certs land in `/certs/server` (daemon) and `/certs/client` (shared via emptyDir).
-- The main container sets `DOCKER_HOST: tcp://localhost:2376` and `DOCKER_TLS_VERIFY: "1"` with `DOCKER_CERT_PATH: /certs/client` to connect to the DinD daemon securely over TLS.
-- The `/certs` emptyDir volume is the handshake mechanism between daemon and client.
-
-### Main container runs as root (UID 0) despite HERMES_UID/HERMES_GID = 10000
-
-The container runs as root initially but hermes internally drops privileges to `HERMES_UID: 10000` / `HERMES_GID: 10000` for its worker processes. The elevated capabilities are needed for:
+The container runs as root initially for `s6-overlay` supervision and internally drops privileges to `HERMES_UID: 10000` / `HERMES_GID: 10000` for its worker processes. Setting `hostUsers: false` maps pod UID 0 to an unprivileged host UID via Linux user namespaces so `s6-overlay` never holds host root privileges. The elevated capabilities (scoped to the pod's user namespace) are needed for:
 
 - **CHOWN, FOWNER, SETUID, SETGID** — hermes creates/manages its own user environment inside `/opt/data` (home directories, virtualenvs, Go toolchains). It needs to chown files to its internal unprivileged user.
 - **DAC_OVERRIDE** — read/write files regardless of permission bits during environment bootstrapping.

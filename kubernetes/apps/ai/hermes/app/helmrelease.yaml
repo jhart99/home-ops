@@ -17,6 +17,8 @@ spec:
           reloader.stakater.com/auto: "true"
         replicas: 1
         type: deployment
+        pod:
+          hostUsers: false
         initContainers:
           init:
             image:
@@ -36,52 +38,6 @@ spec:
                   - ALL
               runAsGroup: 10000
               runAsUser: 10000
-          daemon:
-            image:
-              repository: docker
-              tag: 29.10.1-dind@sha256:fbbc96e0af32cdc190aff92ba97a1281a115351a723afe21af78879cc55126b0
-            restartPolicy: Always
-            env:
-              DOCKER_TLS_CERTDIR: /certs
-            securityContext:
-              allowPrivilegeEscalation: true
-              privileged: true
-              runAsGroup: 0
-              runAsUser: 0
-            probes:
-              liveness:
-                enabled: true
-                custom: true
-                spec:
-                  exec:
-                    command:
-                      - "docker"
-                      - "info"
-                  failureThreshold: 3
-                  periodSeconds: 20
-                  timeoutSeconds: 3
-              readiness:
-                enabled: true
-                custom: true
-                spec:
-                  exec:
-                    command:
-                      - "docker"
-                      - "info"
-                  failureThreshold: 3
-                  periodSeconds: 5
-                  timeoutSeconds: 3
-              startup:
-                enabled: true
-                custom: true
-                spec:
-                  exec:
-                    command:
-                      - "docker"
-                      - "info"
-                  failureThreshold: 60
-                  periodSeconds: 2
-                  timeoutSeconds: 3
         containers:
           app:
             image:
@@ -95,9 +51,6 @@ spec:
             env:
               API_SERVER_ENABLED: "true"
               API_SERVER_HOST: 0.0.0.0
-              DOCKER_CERT_PATH: /certs/client
-              DOCKER_HOST: tcp://localhost:2376
-              DOCKER_TLS_VERIFY: "1"
               AGENTMEMORY_URL: http://agentmemory.ai.svc.cluster.local:3111
               GOPATH: /opt/data/go
               HERMES_DASHBOARD: "1"
@@ -221,10 +174,6 @@ spec:
         type: emptyDir
         globalMounts:
           - path: /tmp
-      certs:
-        type: emptyDir
-        globalMounts:
-          - path: /certs
 
     rbac:
       roles:
