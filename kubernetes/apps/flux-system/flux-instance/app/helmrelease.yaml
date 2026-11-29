@@ -134,3 +134,16 @@ spec:
             target:
               kind: Deployment
               name: kustomize-controller
+          - # PSS enforcement labels on the operator-owned flux-system namespace (#1432)
+            patch: |
+              apiVersion: v1
+              kind: Namespace
+              metadata:
+                name: flux-system
+                labels:
+                  pod-security.kubernetes.io/audit: restricted
+                  pod-security.kubernetes.io/enforce: restricted
+                  pod-security.kubernetes.io/warn: restricted
+            target:
+              kind: Namespace
+              name: flux-system

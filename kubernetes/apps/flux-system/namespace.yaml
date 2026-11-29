@@ -5,6 +5,10 @@ metadata:
   name: flux-system
   annotations:
     kustomize.toolkit.fluxcd.io/prune: disabled
+  # NOTE: the live flux-system Namespace is owned by flux-operator (ssa: Ignore makes
+  # this file create-only) — these labels do NOT apply to the running cluster. The
+  # authoritative PSS labels for flux-system are set via the flux-instance HelmRelease
+  # kustomize patch (kind: Namespace). See #1432/#2063.
   labels:
     pod-security.kubernetes.io/audit: restricted
     pod-security.kubernetes.io/enforce: restricted
