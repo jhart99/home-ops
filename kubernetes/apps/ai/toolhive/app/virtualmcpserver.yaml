@@ -1,19 +1,4 @@
 ---
-# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/toolhive.stacklok.dev/mcpoidcconfig_v1beta1.json
-apiVersion: toolhive.stacklok.dev/v1beta1
-kind: MCPOIDCConfig
-metadata:
-  name: vmcp-oidc
-  namespace: toolhive-system
-spec:
-  type: inline
-  inline:
-    issuer: https://auth.rnatr.com
-    clientId: PeYLk6eNz5on46QEh81SfL0QA6irMCBohRJiDaFa
-    clientSecretRef:
-      name: oidc-client-secret
-      key: clientSecret
----
 # yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/toolhive.stacklok.dev/virtualmcpserver_v1beta1.json
 apiVersion: toolhive.stacklok.dev/v1beta1
 kind: VirtualMCPServer
@@ -50,8 +35,21 @@ spec:
     source: discovered
   podTemplateSpec:
     spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: vmcp
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+            readOnlyRootFilesystem: true
           env:
             - name: OPENAI_API_KEY
               valueFrom:
@@ -99,8 +97,21 @@ spec:
     source: discovered
   podTemplateSpec:
     spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: vmcp
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+            readOnlyRootFilesystem: true
           env:
             - name: OPENAI_API_KEY
               valueFrom:
