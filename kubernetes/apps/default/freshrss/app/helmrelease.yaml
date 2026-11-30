@@ -26,14 +26,6 @@ spec:
               tag: 1.31.0-alpine
             securityContext:
               allowPrivilegeEscalation: false
-              capabilities:
-                drop:
-                  - ALL
-                add:
-                  - CHOWN
-                  - FOWNER
-                  - SETGID
-                  - SETUID
             env:
               CRON_MIN: "*"
               DOMAIN: freshrss.bjw-s.dev
