@@ -12,7 +12,7 @@ metadata:
     toolhive.stacklok.dev/tools: |
       ["resolve-library-id","query-docs"]
     toolhive.stacklok.dev/tool-definitions: |
-      [{"name":"resolve-library-id","description":"Resolves a package/product name to a Context7-compatible library ID and returns matching libraries."},{"name":"query-docs","description":"Retrieves and queries up-to-date documentation and code examples from Context7 for any programming library or framework."}]
+      [{"name":"resolve-library-id","description":"Resolves a package/product name to a Context7-compatible library ID."},{"name":"query-docs","description":"Retrieves and queries up-to-date documentation and code examples for any programming library or framework."}]
 spec:
   image: ghcr.io/stacklok/dockyard/npx/context7:4.7.3
   transport: stdio
@@ -26,3 +26,26 @@ spec:
     - name: context7-secret
       key: token
       targetEnvName: CONTEXT7_API_KEY
+  podTemplateSpec:
+    spec:
+      securityContext:
+        fsGroup: 1000
+        runAsGroup: 1000
+        runAsNonRoot: true
+        runAsUser: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: mcp
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+            privileged: false
+            readOnlyRootFilesystem: true
+            runAsGroup: 1000
+            runAsNonRoot: true
+            runAsUser: 1000
+            seccompProfile:
+              type: RuntimeDefault
