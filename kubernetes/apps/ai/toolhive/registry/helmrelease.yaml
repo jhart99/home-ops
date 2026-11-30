@@ -13,6 +13,24 @@ spec:
     fullnameOverride: toolhive-registry
     podAnnotations:
       reloader.stakater.com/auto: "true"
+    podSecurityContext:
+      runAsNonRoot: true
+      runAsUser: 1000
+      runAsGroup: 1000
+      fsGroup: 1000
+      seccompProfile:
+        type: RuntimeDefault
+    securityContext:
+      allowPrivilegeEscalation: false
+      capabilities:
+        drop:
+          - ALL
+      readOnlyRootFilesystem: true
+      runAsNonRoot: true
+      runAsUser: 1000
+      runAsGroup: 1000
+      seccompProfile:
+        type: RuntimeDefault
     extraEnv:
       - name: THV_REGISTRY_DATABASE_PASSWORD
         valueFrom:
@@ -33,10 +51,15 @@ spec:
           items:
             - key: ca.crt
               path: ca.crt
+      # Writable /tmp for the readOnlyRootFilesystem container.
+      - name: tmp
+        emptyDir: {}
     extraVolumeMounts:
       - name: cnpg-ca-volume
         mountPath: /etc/ssl/certs/cnpg
         readOnly: true
+      - name: tmp
+        mountPath: /tmp
     resources:
       limits:
         cpu: 1000m
