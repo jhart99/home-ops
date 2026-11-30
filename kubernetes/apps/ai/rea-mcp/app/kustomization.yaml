@@ -6,3 +6,27 @@ resources:
   - ./mcpserver.yaml
   - ./networkpolicies.yaml
   - ./pvc.yaml
+patches:
+  - target:
+      group: toolhive.stacklok.dev
+      version: v1beta1
+      kind: MCPServer
+      name: rea-mcp
+    patch: |-
+      - op: add
+        path: /spec/podTemplateSpec/spec/securityContext
+        value:
+          runAsNonRoot: true
+          runAsUser: 1000
+          runAsGroup: 1000
+          fsGroup: 1000
+          seccompProfile:
+            type: RuntimeDefault
+      - op: add
+        path: /spec/podTemplateSpec/spec/containers/0/securityContext
+        value:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+              - ALL
+          readOnlyRootFilesystem: true
