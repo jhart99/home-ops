@@ -12,7 +12,7 @@ metadata:
     toolhive.stacklok.dev/tools: |
       ["apply_kubernetes_manifest","delete_kubernetes_resource","diff_kubernetes_manifest","get_flux_instance","get_kubernetes_api_versions","get_kubernetes_events","get_kubernetes_logs","get_kubernetes_metrics","get_kubernetes_resources","install_flux_instance","patch_kubernetes_resource","read_flux_doc","reconcile_flux_resource","resume_flux_reconciliation","search_flux_docs","suspend_flux_reconciliation","trace_kubernetes_resource"]
     toolhive.stacklok.dev/tool-definitions: |
-      [{"name":"apply_kubernetes_manifest","description":"Applies a Kubernetes YAML manifest on the cluster."},{"name":"delete_kubernetes_resource","description":"Deletes a Kubernetes resource from the cluster."},{"name":"diff_kubernetes_manifest","description":"Diffs a Kubernetes YAML manifest against the cluster using a server-side apply dry-run."},{"name":"get_flux_instance","description":"Retrieves the Flux installation report with controllers, CRDs and their reconciliation status."},{"name":"get_kubernetes_api_versions","description":"Retrieves the CRDs registered on the cluster and their preferred apiVersion for each kind."},{"name":"get_kubernetes_events","description":"Retrieves Kubernetes events, optionally filtered by namespace, involved object, type, time window and regex."},{"name":"get_kubernetes_logs","description":"Retrieves logs from a Kubernetes pod."},{"name":"get_kubernetes_metrics","description":"Retrieves CPU and memory usage of pods."},{"name":"get_kubernetes_resources","description":"Retrieves Kubernetes resources from the cluster."},{"name":"install_flux_instance","description":"Installs Flux Operator and a Flux instance on the cluster from a manifest URL."},{"name":"patch_kubernetes_resource","description":"Patches a Kubernetes resource on the cluster with a merge, JSON or strategic merge patch."},{"name":"read_flux_doc","description":"Reads a Flux Operator documentation page as markdown. Use the path from search_flux_docs results. Long pages should be read in slices: pass heading to jump t..."},{"name":"reconcile_flux_resource","description":"Reconciles a Flux resource by triggering an on-demand reconciliation, optionally reconciling its source first."},{"name":"resume_flux_reconciliation","description":"Resumes reconciliation for a Flux resource."},{"name":"search_flux_docs","description":"Searches the Flux Operator and Flux CRD documentation, returning the most relevant sections with their path and line range. Query with 2-5 keywords naming th..."},{"name":"suspend_flux_reconciliation","description":"Suspends reconciliation for a Flux resource."},{"name":"trace_kubernetes_resource","description":"Traces a Kubernetes resource up the GitOps delivery pipeline to the Flux objects managing it and their source."}]
+      [{"name":"apply_kubernetes_manifest","description":"Applies a Kubernetes YAML manifest on the cluster."},{"name":"delete_kubernetes_resource","description":"Deletes a Kubernetes resource from the cluster."},{"name":"diff_kubernetes_manifest","description":"Diffs a Kubernetes YAML manifest against the cluster using a server-side apply dry-run."},{"name":"get_flux_instance","description":"Retrieves the Flux installation report with controllers, CRDs, and their reconciliation status."},{"name":"get_kubernetes_api_versions","description":"Retrieves the Kubernetes APIs registered on the cluster and their preferred apiVersion for each kind."},{"name":"get_kubernetes_events","description":"Retrieves Kubernetes events, optionally filtered by namespace, involved object, type, time window and regex."},{"name":"get_kubernetes_logs","description":"Retrieves logs from a Kubernetes pod."},{"name":"get_kubernetes_metrics","description":"Retrieves CPU and memory usage of pods or nodes from metrics-server."},{"name":"get_kubernetes_resources","description":"Retrieves Kubernetes resources from the cluster."},{"name":"install_flux_instance","description":"Installs Flux Operator and a Flux instance on the cluster from a manifest URL."},{"name":"patch_kubernetes_resource","description":"Patches a Kubernetes resource in the cluster with a merge, JSON or strategic merge patch."},{"name":"read_flux_doc","description":"Reads a Flux Operator documentation page as markdown. Use the path from search_flux_docs results. Long pages should be read in slices: pass heading to jump t..."},{"name":"reconcile_flux_resource","description":"Reconciles a Flux resource by triggering an on-demand reconciliation, optionally reconciling the source first."},{"name":"resume_flux_reconciliation","description":"Resumes Flux reconciliation."},{"name":"search_flux_docs","description":"Search the Flux Operator and Flux CD CRD documentation, returning the most relevant sections with their path and line range. Query with 2-5 keywords naming th..."},{"name":"suspend_flux_reconciliation","description":"Suspends Flux reconciliation."},{"name":"trace_kubernetes_resource","description":"Traces a Kubernetes resource up the Flux delivery pipeline, showing the Flux objects managing it."}]
 spec:
   image: ghcr.io/controlplaneio-fluxcd/flux-operator-mcp:v0.64.0
   transport: stdio
@@ -27,6 +27,13 @@ spec:
     name: *name
   podTemplateSpec:
     spec:
+      securityContext:
+        fsGroup: 1000
+        runAsGroup: 1000
+        runAsNonRoot: true
+        runAsUser: 1000
+        seccompProfile:
+          type: RuntimeDefault
       volumes:
         - name: kubeconfig
           secret:
@@ -36,6 +43,12 @@ spec:
                 path: kubeconfig
       containers:
         - name: mcp
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+            readOnlyRootFilesystem: true
           volumeMounts:
             - name: kubeconfig
               mountPath: /kubeconfig

@@ -44,14 +44,27 @@ spec:
     type: oidc
     oidcConfigRef:
       name: vmcp-oidc
-      audience: https://mcp.rnatr.com/mcp
-      resourceUrl: https://mcp.rnatr.com/mcp
+    audience: https://mcp.rnatr.com/mcp
+    resourceUrl: https://mcp.rnatr.com/mcp
   outgoingAuth:
     source: discovered
   podTemplateSpec:
     spec:
+      securityContext:
+        fsGroup: 1000
+        runAsGroup: 1000
+        runAsNonRoot: true
+        runAsUser: 1000
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: vmcp
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+            readOnlyRootFilesystem: true
           env:
             - name: OPENAI_API_KEY
               valueFrom:
@@ -99,8 +112,21 @@ spec:
     source: discovered
   podTemplateSpec:
     spec:
+      securityContext:
+        fsGroup: 1000
+        runAsGroup: 1000
+        runAsNonRoot: true
+        runAsUser: 1000
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: vmcp
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+            readOnlyRootFilesystem: true
           env:
             - name: OPENAI_API_KEY
               valueFrom:
