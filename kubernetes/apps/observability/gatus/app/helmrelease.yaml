@@ -22,6 +22,7 @@ spec:
               tag: 0.6.1@sha256:c2b24374a8a4c5551c0122f3a7ae383ff65a0ea0bcd3b541530db84490fea2af
             args:
               - --auto-httproute
+              - --auto-ingress
               - --enable-httproute
               - --enable-service
             resources:
@@ -107,6 +108,15 @@ spec:
                 - ""
               resources:
                 - services
+              verbs:
+                - get
+                - watch
+                - list
+            - apiGroups:
+                - networking.k8s.io
+              resources:
+                - ingresses
+                - ingresseclasses
               verbs:
                 - get
                 - watch
