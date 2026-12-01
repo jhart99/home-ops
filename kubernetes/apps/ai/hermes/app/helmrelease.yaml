@@ -214,8 +214,8 @@ spec:
             - apiGroups:
                 - "batch"
               resources:
-                - jobs
-                - cronjobs
+                - "jobs"
+                - "cronjobs"
               verbs:
                 - "get"
                 - "list"
@@ -223,9 +223,9 @@ spec:
             - apiGroups:
                 - "networking.k8s.io"
               resources:
-                - ingresses
-                - ingressclasses
-                - networkpolicies
+                - "ingresses"
+                - "ingressclasses"
+                - "networkpolicies"
               verbs:
                 - "get"
                 - "list"
@@ -244,7 +244,7 @@ spec:
             - apiGroups:
                 - "helm.toolkit.fluxcd.io"
               resources:
-                - helmreleases
+                - "helmreleases"
               verbs:
                 - "get"
                 - "list"
@@ -252,7 +252,7 @@ spec:
             - apiGroups:
                 - "kustomize.toolkit.fluxcd.io"
               resources:
-                - kustomizations
+                - "kustomizations"
               verbs:
                 - "get"
                 - "list"
@@ -285,7 +285,7 @@ spec:
             - apiGroups:
                 - ""
               resources:
-                - pods
+                - "pods"
               verbs:
                 - "delete"
         hermes-exec-deploy:
@@ -294,13 +294,13 @@ spec:
             - apiGroups:
                 - ""
               resources:
-                - pods/exec
+                - "pods/exec"
               verbs:
                 - "create"
             - apiGroups:
                 - "apps"
               resources:
-                - deployments
+                - "deployments"
               verbs:
                 - "patch"
                 - "update"
