@@ -20,6 +20,13 @@ spec:
             supplementalGroups:
               - 44
               - 992
+            runAsUser: 1000
+            runAsGroup: 1000
+            fsGroup: 1000
+            runAsNonRoot: true
+            fsGroupChangePolicy: OnRootMismatch
+            seccompProfile:
+              type: RuntimeDefault
         annotations:
           reloader.stakater.com/auto: "true"
         initContainers:
