@@ -14,7 +14,7 @@
 # amd64 only: REA's Ghidra admission wants a native decompiler matching the host
 # (linux_x86_64) and the public release archive ships no linux_arm_64 build, so
 # the image is deliberately not built for the arm64 node.
-FROM node:26-bookworm-slim@sha256:0042e17d232a87a2cd485be1da7900fca4d10a4ad11b29e9285da1d2e54798c9
+FROM node:26-bookworm-slim@sha256:c54438ba7af5c051f986abcbd084d07111a0c442343f3c27941806a4dddcb57c
 
 ARG REA_VERSION=6.8.0
 ARG GHIDRA_VERSION=12.1.4
