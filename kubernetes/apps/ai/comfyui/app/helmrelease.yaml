@@ -65,6 +65,11 @@ spec:
             image:
               repository: ghcr.io/jhart99/sparkyui
               tag: 0.29.2@sha256:2a5db7cc9b1a96ef6da47ac0ac1eab4b0e50e5006ca323f5158b6f834bab2f84
+            securityContext:
+              allowPrivilegeEscalation: false
+              capabilities:
+                drop:
+                  - ALL
             env:
               COMFYUI_FLAGS: "--listen 0.0.0.0 --port 8188"
             envFrom:
@@ -93,14 +98,14 @@ spec:
       runtimeClassName: nvidia
       nodeSelector:
         kubernetes.io/arch: arm64
-      # securityContext:
-      #   runAsUser: 1000
-      #   runAsGroup: 1000
-      #   fsGroup: 1000
-      #   runAsNonRoot: true
-      #   fsGroupChangePolicy: OnRootMismatch
-      #   seccompProfile:
-      #     type: RuntimeDefault
+      securityContext:
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        runAsNonRoot: true
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
 
     service:
       app:
@@ -143,6 +148,10 @@ spec:
         type: emptyDir
         globalMounts:
           - path: /opt/ComfyUI/output
+      temp:
+        type: emptyDir
+        globalMounts:
+          - path: /opt/ComfyUI/temp
       models:
         type: nfs
         server: pve.jonathanrosshart.com
