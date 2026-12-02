@@ -41,14 +41,15 @@ jobs:
 
       # Tag derives from the Dockerfile's COMFYUI_TAG (v-stripped) so the version
       # has a single source of truth. arm64 only: the workload runs on the DGX Spark node.
+      # COMFYUI_TAG is declared in both stages; the first match is authoritative.
       - name: Build and push
         run: |
-          tag="$(sed -n 's/^ARG COMFYUI_TAG=v//p' images/sparkyui/Dockerfile)"
+          tag="$(sed -n 's/^ARG COMFYUI_TAG=v//p' images/sparkyui/Dockerfile | head -n 1)"
           docker build -t "ghcr.io/${{ github.repository_owner }}/sparkyui:${tag}" ./images/sparkyui
           docker push "ghcr.io/${{ github.repository_owner }}/sparkyui:${tag}"
 
       - name: Print digest to pin
         run: |
-          tag="$(sed -n 's/^ARG COMFYUI_TAG=v//p' images/sparkyui/Dockerfile)"
+          tag="$(sed -n 's/^ARG COMFYUI_TAG=v//p' images/sparkyui/Dockerfile | head -n 1)"
           digest="$(docker inspect --format '{{index .RepoDigests 0}}' "ghcr.io/${{ github.repository_owner }}/sparkyui:${tag}")"
           echo "Pin kubernetes/apps/ai/comfyui/app/helmrelease.yaml image to: ${digest}"
