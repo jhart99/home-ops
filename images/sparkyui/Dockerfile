@@ -37,9 +37,11 @@ RUN pip install --no-cache-dir -U pip setuptools wheel && \
 RUN CMAKE_BUILD_PARALLEL_LEVEL=8 MAKEFLAGS="-j8" pip install --no-cache-dir --no-build-isolation \
         "git+https://github.com/thu-ml/SageAttention@${SAGEATTN_REF}" || true
 
-# Bake the custom-node requirements into the venv at build time so runtime pip
-# is never required (Refs #2104): ComfyUI-Manager needs gitpython, and the
-# custom nodes' deps must exist before the non-root user starts.
+# Bake the custom-node requirements into the venv at build time (Refs #2104) so
+# the critical path never needs runtime pip: ComfyUI-Manager requires gitpython
+# (hard requirement, import-verified below). Per-node installs are best-effort -
+# upstream requirements drift at default-branch HEAD and one unsatisfiable line
+# must not brick the image; the entrypoint's runtime pip loop stays as fallback.
 RUN set -eux; \
     mkdir -p /tmp/custom-nodes-src; \
     git clone --depth 1 https://github.com/ltdrdata/ComfyUI-Manager.git /tmp/custom-nodes-src/ComfyUI-Manager; \
@@ -48,10 +50,12 @@ RUN set -eux; \
     for req in /tmp/custom-nodes-src/*/requirements.txt; do \
         if [ -f "$req" ]; then \
             echo "Baking custom-node requirements from $req"; \
-            pip install --no-cache-dir -r "$req"; \
+            pip install --no-cache-dir -r "$req" \
+                || echo "WARNING: partial bake from $req (entrypoint runtime pip remains the fallback)"; \
         fi; \
     done; \
     pip install --no-cache-dir gitpython; \
+    python -c "import git; print('gitpython bake OK')"; \
     rm -rf /tmp/custom-nodes-src
 
 

@@ -13,6 +13,7 @@ on:
 permissions:
   contents: read
   packages: write
+  issues: write
 
 jobs:
   build:
@@ -25,11 +26,20 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      # CUDA devel base images are ~25GB unpacked; free the runner SSD first.
+      # The image needs ~30GB of layers; the runner SSD is ~14GB and arm64 runners
+      # carry little preinstalled tooling to reclaim. Free what exists and move the
+      # docker data-root to the large /mnt scratch volume when it is big enough.
       - name: Free disk space
         run: |
-          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup /usr/local/share/boost /opt/hostedtoolcache/CodeQL
-          sudo docker system prune -af
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup /usr/local/share/boost /opt/hostedtoolcache/CodeQL /usr/share/swift /usr/local/lib/graalvm || true
+          if [ -d /mnt ] && [ "$(df --output=avail -BG /mnt | tail -1 | tr -dc 0-9)" -gt 30 ]; then
+            sudo mkdir -p /mnt/docker-data
+            sudo systemctl stop docker docker.socket
+            echo '{"data-root":"/mnt/docker-data"}' | sudo tee /etc/docker/daemon.json
+            sudo systemctl start docker
+          fi
+          sudo docker system prune -af || true
+          docker info | grep -i 'root dir' || true
           df -h
 
       - name: Login to GHCR
@@ -39,17 +49,47 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      # nvcr.io can flake from runner IPs; retry the pulls before the build.
+      - name: Pre-pull base images
+        run: |
+          for i in 1 2 3; do
+            docker pull nvcr.io/nvidia/cuda:13.3.1-devel-ubuntu24.04 \
+              && docker pull nvcr.io/nvidia/cuda:13.3.1-runtime-ubuntu24.04 && break
+            echo "pull attempt $i failed"; sleep 15
+          done
+
       # Tag derives from the Dockerfile's COMFYUI_TAG (v-stripped) so the version
       # has a single source of truth. arm64 only: the workload runs on the DGX Spark node.
       # COMFYUI_TAG is declared in both stages; the first match is authoritative.
       - name: Build and push
         run: |
+          set -o pipefail
           tag="$(sed -n 's/^ARG COMFYUI_TAG=v//p' images/sparkyui/Dockerfile | head -n 1)"
-          docker build -t "ghcr.io/${{ github.repository_owner }}/sparkyui:${tag}" ./images/sparkyui
-          docker push "ghcr.io/${{ github.repository_owner }}/sparkyui:${tag}"
+          docker build -t "ghcr.io/${{ github.repository_owner }}/sparkyui:${tag}" ./images/sparkyui 2>&1 | tee /tmp/build.log
+          docker push "ghcr.io/${{ github.repository_owner }}/sparkyui:${tag}" 2>&1 | tee -a /tmp/build.log
+          docker inspect --format '{{index .RepoDigests 0}}' "ghcr.io/${{ github.repository_owner }}/sparkyui:${tag}" > /tmp/digest.txt
 
       - name: Print digest to pin
+        if: success()
         run: |
-          tag="$(sed -n 's/^ARG COMFYUI_TAG=v//p' images/sparkyui/Dockerfile | head -n 1)"
-          digest="$(docker inspect --format '{{index .RepoDigests 0}}' "ghcr.io/${{ github.repository_owner }}/sparkyui:${tag}")"
-          echo "Pin kubernetes/apps/ai/comfyui/app/helmrelease.yaml image to: ${digest}"
+          echo "Pin kubernetes/apps/ai/comfyui/app/helmrelease.yaml image to: $(cat /tmp/digest.txt)"
+
+      # Post build outcome + log tail to issue #2104 so failures and the digest
+      # are readable without Actions log access.
+      - name: Report build outcome to issue #2104
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          {
+            echo "### sparkyui image build — ${{ job.status }} (run ${GITHUB_RUN_NUMBER}, ${GITHUB_SHA})"
+            echo
+            echo '```'
+            df -h
+            echo
+            cat /tmp/digest.txt 2>/dev/null || echo "(no digest - build/push did not complete)"
+            echo
+            tail -n 80 /tmp/build.log 2>/dev/null || echo "(no build log captured)"
+            echo '```'
+          } > /tmp/report.md
+          gh api "repos/${{ github.repository }}/issues/2104/comments" -f body="$(cat /tmp/report.md)" || true
