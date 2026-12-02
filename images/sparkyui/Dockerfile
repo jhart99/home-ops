@@ -81,11 +81,11 @@ RUN git clone https://github.com/comfyanonymous/ComfyUI.git /opt/ComfyUI && \
     cd /opt/ComfyUI && \
     git checkout ${COMFYUI_TAG} || true
 
-# Non-root runtime (Refs #2104): GID/UID 1000 user; chown /opt/venv and
-# /opt/ComfyUI (the issue's requirement) plus /home/sparky so the entrypoint's
-# fallback pip/git have a writable HOME.
-RUN groupadd -g 1000 sparky && \
-    useradd -u 1000 -g 1000 -m -d /home/sparky sparky && \
+# Non-root runtime (Refs #2104): chown /opt/venv and /opt/ComfyUI (the issue's
+# requirement) plus a writable HOME dir for the entrypoint's fallback pip/git.
+# The Ubuntu 24.04 base already ships GID/UID 1000, so no user is created -
+# USER 1000:1000 below works numerically against any base.
+RUN mkdir -p /home/sparky && \
     chown -R 1000:1000 /opt/venv /opt/ComfyUI /home/sparky
 
 # Expose ComfyUI
