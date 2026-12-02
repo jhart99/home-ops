@@ -12,7 +12,7 @@ spec:
   values:
     image:
       repository: ghcr.io/home-operations/tuppr
-      tag: 0.5.15@sha256:2948b157424e3585d03897ccb0a32dd3bf4540a0bc96ddc469c895788126f70d
+      tag: 0.5.16@sha256:f7126e38f49a6e66bcf2d41e2298a02ad6993f9207544d882d4bcf1458c95861
     replicaCount: 2
     monitoring:
       serviceMonitor:
