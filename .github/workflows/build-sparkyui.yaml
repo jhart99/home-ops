@@ -20,7 +20,7 @@ jobs:
     name: Build and push
     # Native arm64 runner (free for public repos): builds the arm64 image without
     # QEMU emulation; SageAttention's nvcc compile needs no GPU at build time.
-    runs-on: ubuntu-24.04-arm
+    runs-on: ubuntu-26.04-arm
     timeout-minutes: 180
     steps:
       - name: Checkout
