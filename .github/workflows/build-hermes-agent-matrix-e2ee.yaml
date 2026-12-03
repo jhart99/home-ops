@@ -1,0 +1,77 @@
+---
+# yaml-language-server: $schema=https://json.schemastore.org/github-workflow.json
+name: Build hermes-agent-matrix-e2ee Image
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - images/hermes-agent-matrix-e2ee/**
+
+permissions:
+  contents: read
+  packages: write
+  issues: write
+
+jobs:
+  build:
+    name: Build and push
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Login to GHCR
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # Warm the docker.io pull path (runner IPs flake); the Dockerfile's
+      # FROM digest is authoritative for what actually gets built.
+      - name: Pre-pull base image
+        run: |
+          for i in 1 2 3; do
+            docker pull nousresearch/hermes-agent:v0.23.6 && break
+            echo "pull attempt $i failed"; sleep 15
+          done
+
+      # Tag derives from the Dockerfile's IMAGE_TAG ARG so the version has a
+      # single source of truth. amd64 only - the hermes workload pins
+      # kubernetes.io/arch: amd64.
+      - name: Build and push
+        run: |
+          set -o pipefail
+          tag="$(sed -n 's/^ARG IMAGE_TAG=//p' images/hermes-agent-matrix-e2ee/Dockerfile | head -n 1)"
+          docker build -t "ghcr.io/${{ github.repository_owner }}/hermes-agent-matrix-e2ee:${tag}" ./images/hermes-agent-matrix-e2ee 2>&1 | tee /tmp/build.log
+          docker push "ghcr.io/${{ github.repository_owner }}/hermes-agent-matrix-e2ee:${tag}" 2>&1 | tee -a /tmp/build.log
+          docker inspect --format '{{index .RepoDigests 0}}' "ghcr.io/${{ github.repository_owner }}/hermes-agent-matrix-e2ee:${tag}" > /tmp/digest.txt
+
+      - name: Print digest to pin
+        if: success()
+        run: |
+          echo "Pin kubernetes/apps/ai/hermes/app/helmrelease.yaml image to: $(cat /tmp/digest.txt)"
+
+      # Post build outcome + log tail to the tracking issue so failures and
+      # the digest are readable without Actions log access.
+      - name: Report build outcome to issue #2127
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          {
+            echo "### hermes-agent-matrix-e2ee image build - ${{ job.status }} (run ${GITHUB_RUN_NUMBER}, ${GITHUB_SHA})"
+            echo
+            echo '```'
+            df -h
+            echo
+            cat /tmp/digest.txt 2>/dev/null || echo "(no digest - build/push did not complete)"
+            echo
+            tail -n 80 /tmp/build.log 2>/dev/null || echo "(no build log captured)"
+            echo '```'
+          } > /tmp/report.md
+          gh api "repos/${{ github.repository }}/issues/2127/comments" -f body="$(cat /tmp/report.md)" || true
