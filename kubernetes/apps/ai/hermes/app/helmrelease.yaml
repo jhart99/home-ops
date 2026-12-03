@@ -216,8 +216,8 @@ spec:
             - apiGroups:
                 - "batch"
               resources:
-                - jobs
-                - cronjobs
+                - "jobs"
+                - "cronjobs"
               verbs:
                 - "get"
                 - "list"
@@ -225,9 +225,9 @@ spec:
             - apiGroups:
                 - "networking.k8s.io"
               resources:
-                - ingresses
-                - ingressclasses
-                - networkpolicies
+                - "ingresses"
+                - "ingressclasses"
+                - "networkpolicies"
               verbs:
                 - "get"
                 - "list"
@@ -287,7 +287,7 @@ spec:
             - apiGroups:
                 - ""
               resources:
-                - pods
+                - "pods"
               verbs:
                 - "delete"
         hermes-exec-deploy:
@@ -296,15 +296,13 @@ spec:
             - apiGroups:
                 - ""
               resources:
-                - pods/exec
+                - "pods/exec"
               verbs:
                 - "create"
             - apiGroups:
                 - "apps"
               resources:
-                - deployments
-                - daemonsets
-                - statefulsets
+                - "deployments"
               verbs:
                 - "patch"
                 - "update"
@@ -332,4 +330,4 @@ spec:
               serviceAccount: hermes
               namespace: ai
     serviceAccount:
-  hermes: {}
+      hermes: {}
