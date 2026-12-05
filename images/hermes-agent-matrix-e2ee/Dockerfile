@@ -18,7 +18,10 @@
 # IMAGE_TAG is the pushed image tag - single source of truth, derived by the
 # build workflow via sed. When bumping the base: update the FROM tag AND
 # digest together (the digest is authoritative in FROM) and bump IMAGE_TAG.
-ARG IMAGE_TAG=0.23.6-e2ee.1
+ARG IMAGE_TAG=0.23.6-e2ee.2
+
+# Official Docker CLI + Buildx plugin matching dind/hermes-dind server version.
+FROM docker:29.10.1-cli@sha256:4e60c31615e83523afbb59773b25d055c0da9edcd5f80a4c6a6eebad49de1a25 AS docker-cli
 
 # The exact official image currently deployed by the hermes HelmRelease.
 FROM nousresearch/hermes-agent:v0.23.6@sha256:0baca7f8fc79c3cac0b06d3537e8d2e98b5ee1283f2d7d73a763d42cabfa579b
@@ -46,6 +49,12 @@ RUN set -eux; \
             "asyncpg==0.32.0" "aiosqlite==0.22.1"; \
     fi; \
     /opt/hermes/.venv/bin/python -c "from mautrix.crypto import OlmMachine; from mautrix.crypto.store.asyncpg import PgCryptoStore; import asyncpg, aiosqlite, olm; print('E2EE closure OK')"
+
+# Bake Docker CLI and Buildx plugin so `docker build` uses BuildKit against
+# dind/hermes-dind rather than falling back to the deprecated legacy builder.
+COPY --from=docker-cli /usr/local/bin/docker /usr/local/bin/docker
+COPY --from=docker-cli /usr/local/libexec/docker/cli-plugins/docker-buildx /usr/local/lib/docker/cli-plugins/docker-buildx
+RUN /usr/local/bin/docker --version && /usr/local/bin/docker buildx version
 
 LABEL org.opencontainers.image.title="hermes-agent-matrix-e2ee" \
       org.opencontainers.image.description="hermes-agent with the matrix-e2ee extra (mautrix[encryption] + python-olm) baked into /opt/hermes/.venv" \
