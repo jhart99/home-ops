@@ -35,6 +35,7 @@ spec:
               repository: docker
               tag: 29.10.1-dind-rootless@sha256:5e9c9ba41ba85de700f2b27e8fca05e85c05c68a5412ac7fd790b07fe039262f
             args:
+              - dockerd
               - --host=unix:///run/user/1000/docker.sock
               - --host=tcp://0.0.0.0:2376
               - --tlsverify
@@ -44,6 +45,7 @@ spec:
               - --no-new-privileges
             env:
               DOCKER_TLS_CERTDIR: ""
+              DOCKERD_ROOTLESS_ROOTLESSKIT_FLAGS: "-p 0.0.0.0:2376:2376/tcp"
               XDG_RUNTIME_DIR: /run/user/1000
             probes:
               liveness:
