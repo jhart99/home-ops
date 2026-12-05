@@ -5,11 +5,8 @@ kind: Kustomization
 metadata:
   name: forgejo-runner
 spec:
-  dependsOn:
-    - name: kata-containers
-      namespace: kube-system
   interval: 1h
-  path: ./kubernetes/apps/dind/forgejo-runner/app
+  path: ./kubernetes/apps/default/forgejo-runner/app
   postBuild:
     substitute:
       APP: forgejo-runner
@@ -21,5 +18,5 @@ spec:
     kind: GitRepository
     name: flux-system
     namespace: flux-system
-  targetNamespace: dind
+  targetNamespace: default
   wait: false

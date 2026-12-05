@@ -168,6 +168,7 @@ All application deployments, grouped by Kubernetes namespace. Each namespace dir
 |-----|---------|
 | blog | Personal blog site |
 | forgejo | Self-hosted Git service |
+| forgejo-runner | Forgejo Actions CI runner |
 | freshrss | RSS/Atom feed aggregator |
 | home-assistant | Home automation platform |
 | immich | Photo and video library |
@@ -179,12 +180,6 @@ All application deployments, grouped by Kubernetes namespace. Each namespace dir
 | whoami | Simple HTTP info service |
 | zigbee | Zigbee2MQTT (Zigbee IoT bridge) |
 | zwave | Z-Wave JS UI (Z-Wave IoT bridge) |
-
-### `dind` — Kata VM-Isolated DinD Workloads
-
-| App | Purpose |
-|-----|---------|
-| forgejo-runner | Forgejo Actions CI runner (Kata VM-isolated DinD) |
 
 ## App Structure
 
