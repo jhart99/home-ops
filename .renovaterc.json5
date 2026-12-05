@@ -381,5 +381,19 @@
       packageNameTemplate: 'code.forgejo.org/{{depName}}',
       autoReplaceStringTemplate: '{{depName}}\n{{indentation}}tag: {{newValue}}\n{{indentation}}digest: {{#if newDigest}}{{{newDigest}}}{{else}}{{{currentDigest}}}{{/if}}',
     },
+    {
+      customType: 'regex',
+      description: 'Track the ComfyUI version in the sparkyui image',
+      managerFilePatterns: [
+        '/^images/sparkyui/Dockerfile$/',
+      ],
+      matchStrings: [
+        'ARG COMFYUI_TAG="?(?<currentValue>[^\\s"\']+"?',
+        'Comfy-Org/ComfyUI/refs/tags/(?<currentValue>[^/]+)/requirements\\.txt',
+      ],
+      depNameTemplate: 'comfyanonymous/ComfyUI',
+      datasourceTemplate: 'github-tags',
+      versioningTemplate: 'semver',
+    },
   ],
 }
