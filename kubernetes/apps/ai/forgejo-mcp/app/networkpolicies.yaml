@@ -15,6 +15,12 @@ spec:
   endpointSelector:
     matchLabels:
       toolhive-name: forgejo-mcp
+  ingress:
+    # Same-node Service RevNAT return traffic from forgejo-http (default/forgejo:3000)
+    - fromEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: default
+            app.kubernetes.io/name: forgejo
   egress:
     - toEndpoints:
         - matchLabels:

@@ -76,6 +76,16 @@ spec:
         - matchLabels:
             io.kubernetes.pod.namespace: ai
             toolhive: "true"
+    # Allow ICMPv4 DestinationUnreachable (type 3) from Service LB when an MCP backend has 0 ready endpoints
+    - fromEntities:
+        - cluster
+        - host
+        - remote-node
+        - world
+      icmps:
+        - fields:
+            - type: 3
+              family: IPv4
     # Ingress to virtualmcpserver on port 4483
     - fromEndpoints:
         - matchLabels:
