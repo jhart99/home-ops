@@ -388,7 +388,7 @@
         '/^images/sparkyui/Dockerfile$/',
       ],
       matchStrings: [
-        'ARG COMFYUI_TAG="?(?<currentValue>[^\\s"\']+"?',
+        'ARG COMFYUI_TAG="?(?<currentValue>[^\\s"\']+)"?',
         'Comfy-Org/ComfyUI/refs/tags/(?<currentValue>[^/]+)/requirements\\.txt',
       ],
       depNameTemplate: 'comfyanonymous/ComfyUI',
