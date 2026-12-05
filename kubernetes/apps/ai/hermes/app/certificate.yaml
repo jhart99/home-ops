@@ -1,0 +1,15 @@
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/cert-manager.io/certificate_v1.json
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: hermes-dind-client-tls
+spec:
+  secretName: hermes-dind-client-tls
+  issuerRef:
+    name: rnatr-internal-ca
+    kind: ClusterIssuer
+  commonName: hermes-client
+  usages:
+    - client auth
+    - digital signature

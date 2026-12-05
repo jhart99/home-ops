@@ -52,6 +52,9 @@ spec:
               API_SERVER_ENABLED: "true"
               API_SERVER_HOST: 0.0.0.0
               AGENTMEMORY_URL: http://agentmemory.ai.svc.cluster.local:3111
+              DOCKER_HOST: tcp://hermes-dind.dind.svc.cluster.local:2376
+              DOCKER_TLS_VERIFY: "1"
+              DOCKER_CERT_PATH: /etc/docker/certs
               GOPATH: /opt/data/go
               HERMES_DASHBOARD: "1"
               HERMES_DASHBOARD_TUI: "1"
@@ -175,6 +178,22 @@ spec:
         type: emptyDir
         globalMounts:
           - path: /tmp
+      docker-certs:
+        type: secret
+        name: hermes-dind-client-tls
+        defaultMode: 0o444
+        items:
+          - key: ca.crt
+            path: ca.pem
+          - key: tls.crt
+            path: cert.pem
+          - key: tls.key
+            path: key.pem
+        advancedMounts:
+          hermes:
+            app:
+              - path: /etc/docker/certs
+                readOnly: true
 
     rbac:
       roles:

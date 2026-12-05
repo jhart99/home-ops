@@ -185,6 +185,7 @@ All application deployments, grouped by Kubernetes namespace. Each namespace dir
 | App | Purpose |
 |-----|---------|
 | forgejo-runner | Forgejo Actions CI runner (hardened rootless DinD) |
+| hermes-dind | Isolated rootless DinD backend for Hermes agent (mTLS) |
 
 ## App Structure
 

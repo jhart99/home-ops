@@ -1,0 +1,51 @@
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/cilium.io/ciliumnetworkpolicy_v2.json
+# ENFORCED default-deny: dind namespace applies components/deny-all with no intra-namespace.
+---
+# Ingress: only ai/hermes may connect to the mTLS Docker daemon API (2376), plus kubelet probes.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: hermes-dind-allow-ingress
+  namespace: dind
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: hermes-dind
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: ai
+            app.kubernetes.io/name: hermes
+      toPorts:
+        - ports:
+            - port: "2376"
+              protocol: TCP
+    - fromEntities:
+        - host
+        - remote-node
+      toPorts:
+        - ports:
+            - port: "2376"
+              protocol: TCP
+---
+# Egress: allow pulling images/packages from external registries over HTTPS/HTTP only.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: hermes-dind-allow-egress
+  namespace: dind
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: hermes-dind
+  egress:
+    - toEntities:
+        - world
+      toPorts:
+        - ports:
+            - port: "80"
+              protocol: TCP
+            - port: "443"
+              protocol: TCP
+            - port: "443"
+              protocol: UDP

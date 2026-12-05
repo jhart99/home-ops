@@ -1,0 +1,24 @@
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/cert-manager.io/certificate_v1.json
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: hermes-dind-server-tls
+spec:
+  secretName: hermes-dind-server-tls
+  issuerRef:
+    name: rnatr-internal-ca
+    kind: ClusterIssuer
+  commonName: hermes-dind
+  dnsNames:
+    - hermes-dind
+    - hermes-dind.dind
+    - hermes-dind.dind.svc
+    - hermes-dind.dind.svc.cluster.local
+    - localhost
+  ipAddresses:
+    - 127.0.0.1
+  usages:
+    - server auth
+    - digital signature
+    - key encipherment

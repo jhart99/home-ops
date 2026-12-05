@@ -27,6 +27,17 @@ spec:
         - k8sService:
             serviceName: vmcp-mcp-gateway-internal
             namespace: ai
+        - k8sService:
+            serviceName: hermes-dind
+            namespace: dind
+    - toEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: dind
+            app.kubernetes.io/name: hermes-dind
+      toPorts:
+        - ports:
+            - port: "2376"
+              protocol: TCP
     - toEndpoints:
         - matchLabels:
             app.kubernetes.io/name: agentmemory
@@ -110,6 +121,11 @@ spec:
               protocol: TCP
             - port: "8642"
               protocol: TCP
+    # Same-node Service RevNAT return traffic from dind/hermes-dind:2376
+    - fromEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: dind
+            app.kubernetes.io/name: hermes-dind
     # kubelet liveness/readiness/startup probes (/health) arrive from the node
     - fromEntities:
         - host

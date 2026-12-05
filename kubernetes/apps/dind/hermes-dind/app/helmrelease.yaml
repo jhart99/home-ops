@@ -1,0 +1,118 @@
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/bjw-s-labs/helm-charts/main/charts/other/app-template/schemas/helmrelease-helm-v2.schema.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: &app hermes-dind
+spec:
+  interval: 30m
+  chartRef:
+    kind: OCIRepository
+    name: hermes-dind
+  values:
+    controllers:
+      *app :
+        type: deployment
+        strategy: Recreate
+        replicas: 1
+        annotations:
+          reloader.stakater.com/auto: "true"
+
+        pod:
+          automountServiceAccountToken: false
+          nodeSelector:
+            kubernetes.io/arch: amd64
+          securityContext:
+            runAsUser: 1000
+            runAsGroup: 1000
+            runAsNonRoot: true
+            fsGroup: 1000
+            fsGroupChangePolicy: OnRootMismatch
+
+        containers:
+          daemon:
+            image:
+              repository: docker
+              tag: 29.10.1-dind-rootless@sha256:5e9c9ba41ba85de700f2b27e8fca05e85c05c68a5412ac7fd790b07fe039262f
+            args:
+              - --host=unix:///run/user/1000/docker.sock
+              - --host=tcp://0.0.0.0:2376
+              - --tlsverify
+              - --tlscacert=/certs/server/ca.crt
+              - --tlscert=/certs/server/tls.crt
+              - --tlskey=/certs/server/tls.key
+              - --no-new-privileges
+            env:
+              DOCKER_TLS_CERTDIR: ""
+              XDG_RUNTIME_DIR: /run/user/1000
+            probes:
+              liveness:
+                enabled: true
+                custom: true
+                spec:
+                  tcpSocket:
+                    port: 2376
+                  initialDelaySeconds: 15
+                  periodSeconds: 30
+              readiness:
+                enabled: true
+                custom: true
+                spec:
+                  tcpSocket:
+                    port: 2376
+                  initialDelaySeconds: 5
+                  periodSeconds: 10
+            resources:
+              requests:
+                cpu: 50m
+                memory: 256Mi
+              limits:
+                cpu: 2000m
+                memory: 2Gi
+            securityContext:
+              # Rootless dockerd runs as UID 1000 with internal userns remapping (rootlesskit),
+              # but still requires privileged: true for unmasked /proc and nested namespaces
+              # until Kata Containers supports Cilium netkit (#2146).
+              privileged: true
+              runAsUser: 1000
+              runAsGroup: 1000
+              runAsNonRoot: true
+
+    service:
+      app:
+        controller: *app
+        ports:
+          docker:
+            port: 2376
+
+    persistence:
+      server-tls:
+        type: secret
+        name: hermes-dind-server-tls
+        defaultMode: 0o440
+        advancedMounts:
+          hermes-dind:
+            daemon:
+              - path: /certs/server
+                readOnly: true
+
+      docker-data:
+        type: emptyDir
+        advancedMounts:
+          hermes-dind:
+            daemon:
+              - path: /home/rootless/.local/share
+                readOnly: false
+
+      docker-run:
+        type: emptyDir
+        advancedMounts:
+          hermes-dind:
+            daemon:
+              - path: /run/user/1000
+                readOnly: false
+
+      tmp:
+        type: emptyDir
+        globalMounts:
+          - path: /tmp
