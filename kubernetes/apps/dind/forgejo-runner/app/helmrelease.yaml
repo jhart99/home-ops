@@ -154,7 +154,7 @@ spec:
         advancedMounts:
           forgejo-runner:
             daemon:
-              - path: /home/rootless/.local/share/docker
+              - path: /home/rootless/.local/share
                 readOnly: false
 
       docker-run:
