@@ -34,3 +34,4 @@ customization:
       - siderolabs/mei            # Management Engine Interface (Required for some Intel GPU features)
       - siderolabs/xe             # Newer Intel Xe GPU drivers
       - siderolabs/mellanox-mstflint # Drivers for your high-speed NICs
+      - siderolabs/kata-containers # VM-isolated container runtime for DinD workloads

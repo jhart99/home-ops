@@ -1,0 +1,14 @@
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: dind
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled
+  labels:
+    # Kata VM-isolated DinD workloads: container-level privileged: true is required by
+    # docker:dind and evaluated by Pod Security Admission even under runtimeClassName: kata.
+    # Isolation is enforced at the KVM hypervisor boundary + default-deny CiliumNetworkPolicy.
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/enforce: privileged
+    pod-security.kubernetes.io/warn: restricted

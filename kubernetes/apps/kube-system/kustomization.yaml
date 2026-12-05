@@ -18,6 +18,7 @@ resources:
   - ./intel-arc-rebar/ks.yaml
   - ./intel-device-plugins/ks.yaml
   # - ./intel-gpu-resource-driver/ks.yaml
+  - ./kata-containers/ks.yaml
   - ./metrics-server/ks.yaml
   - ./multus/ks.yaml
   - ./node-feature-discovery/ks.yaml

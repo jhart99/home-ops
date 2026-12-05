@@ -39,7 +39,7 @@ Current versions are pinned in `topf.yaml` and automatically updated by Renovate
 
 Node OS images are built via the [Talos Image Factory](https://factory.talos.dev):
 
-- **x86 nodes** (`schematic.yaml`, ID: `eb460deb7e9bc2528029ccc7400b4a3e70eb0d692f599ab273b851dc833408e1`): Intel-specific fixes (i915, Meteor Lake), Mellanox tools, SELinux & auditd disabled.
+- **x86 nodes** (`schematic.yaml`, ID: `87e3b4c2e2ebc8fe396b34a15f0b842ff09334b10a1db78f10b6f6eb83ce7bc4`): Intel-specific fixes (i915, Meteor Lake), Mellanox tools, Kata Containers, SELinux & auditd disabled.
 - **ARM64 DGX Spark** (`schematic-spark.yaml`, ID: `425d7b60054e1ad1e42405bbb73b91623b49bb02099b6960e05a100ccc70e3e5`): Mellanox and NVIDIA driver extensions, SELinux disabled.
 - **QEMU/VM** (`schematic-qemu.yaml`, ID: `162c3d0c0ad704b7ca1b097158df531ba3f5442f81fb0cb3e16aa68c5865ccd8`): Intel Xe + QEMU guest agent extensions, SELinux & auditd disabled.
 
