@@ -6,7 +6,7 @@ metadata:
   name: forgejo-runner
 spec:
   interval: 1h
-  path: ./kubernetes/apps/default/forgejo-runner/app
+  path: ./kubernetes/apps/dind/forgejo-runner/app
   postBuild:
     substitute:
       APP: forgejo-runner
@@ -18,5 +18,5 @@ spec:
     kind: GitRepository
     name: flux-system
     namespace: flux-system
-  targetNamespace: default
+  targetNamespace: dind
   wait: false

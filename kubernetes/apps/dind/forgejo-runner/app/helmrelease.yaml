@@ -16,7 +16,11 @@ spec:
         replicas: 2
 
         pod:
+          automountServiceAccountToken: false
           securityContext:
+            runAsUser: 1000
+            runAsGroup: 1000
+            runAsNonRoot: true
             fsGroup: 1000
             fsGroupChangePolicy: OnRootMismatch
 
@@ -33,6 +37,13 @@ spec:
             image:
               repository: code.forgejo.org/forgejo/runner
               tag: 13.3.0@sha256:99467ac759767c1e47088d766dc452d70a64cd737b077e9a374cf97927c2f015
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities:
+                drop: ["ALL"]
+              seccompProfile:
+                type: RuntimeDefault
             command:
               - "sh"
               - "-c"
@@ -57,23 +68,38 @@ spec:
           daemon:
             image:
               repository: docker
-              tag: 29.10.1-dind@sha256:788c403e819858c41171119a6fa32ac79431d3ea5b50596a9712a5a7db5a1679
+              tag: 29.10.1-dind-rootless@sha256:5e9c9ba41ba85de700f2b27e8fca05e85c05c68a5412ac7fd790b07fe039262f
             resources:
               requests:
-                cpu: 10m
-                memory: 194Mi
+                cpu: 50m
+                memory: 256Mi
               limits:
-                cpu: 1000m
-                memory: 512Mi
+                cpu: 2000m
+                memory: 2Gi
             securityContext:
+              # Rootless dockerd runs as UID 1000 with internal userns remapping (rootlesskit),
+              # but still requires privileged: true for unmasked /proc and nested namespaces
+              # until Kata Containers supports Cilium netkit (#2146).
               privileged: true
+              runAsUser: 1000
+              runAsGroup: 1000
+              runAsNonRoot: true
             env:
               - name: DOCKER_TLS_CERTDIR
                 value: /certs
+              - name: XDG_RUNTIME_DIR
+                value: /run/user/1000
           app:
             image:
               repository: code.forgejo.org/forgejo/runner
               tag: 13.3.0@sha256:99467ac759767c1e47088d766dc452d70a64cd737b077e9a374cf97927c2f015
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities:
+                drop: ["ALL"]
+              seccompProfile:
+                type: RuntimeDefault
             resources:
               requests:
                 cpu: 10m
@@ -113,6 +139,37 @@ spec:
 
       certs:
         type: emptyDir
+        advancedMounts:
+          forgejo-runner:
+            daemon:
+              - path: /certs
+                readOnly: false
+            app:
+              - path: /certs/client
+                subPath: client
+                readOnly: true
+
+      docker-data:
+        type: emptyDir
+        advancedMounts:
+          forgejo-runner:
+            daemon:
+              - path: /home/rootless/.local/share/docker
+                readOnly: false
+
+      docker-run:
+        type: emptyDir
+        advancedMounts:
+          forgejo-runner:
+            daemon:
+              - path: /run/user/1000
+                readOnly: false
+
+      tmp:
+        type: emptyDir
+        globalMounts:
+          - path: /tmp
+
       cache:
         type: emptyDir
         globalMounts:

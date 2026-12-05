@@ -1,0 +1,15 @@
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: dind
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled
+  labels:
+    # Isolated DinD workloads: docker:*-dind-rootless runs as UID 1000 with internal user
+    # namespace remapping (rootlesskit), but still requires container-level privileged: true
+    # for unmasked /proc and nested namespaces until Kata supports Cilium netkit (#2146).
+    # Enforced default-deny CiliumNetworkPolicy (no intra-namespace) limits blast radius.
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/enforce: privileged
+    pod-security.kubernetes.io/warn: restricted

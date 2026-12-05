@@ -9,19 +9,39 @@ apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
   name: forgejo-runner-allow-egress
-  namespace: default
+  namespace: dind
 spec:
   endpointSelector:
     matchLabels:
       app.kubernetes.io/name: forgejo-runner
+  ingress:
+    # Same-node Service RevNAT return traffic from forgejo-http (default/forgejo:3000)
+    - fromEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: default
+            app.kubernetes.io/name: forgejo
   egress:
     - toEndpoints:
         - matchLabels:
+            io.kubernetes.pod.namespace: default
             app.kubernetes.io/name: forgejo
       toPorts:
         - ports:
             - port: "3000"
               protocol: TCP
+    # In-cluster Envoy Gateway (e.g. https://forgejo.rnatr.com clones/pushes via envoy-internal)
+    - toEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: network
+            app.kubernetes.io/name: envoy
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+            - port: "10443"
+              protocol: TCP
+            - port: "10443"
+              protocol: UDP
     - toEntities:
         - world
       toPorts:
