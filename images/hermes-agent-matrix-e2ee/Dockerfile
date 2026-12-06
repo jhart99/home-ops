@@ -18,7 +18,7 @@
 # IMAGE_TAG is the pushed image tag - single source of truth, derived by the
 # build workflow via sed. When bumping the base: update the FROM tag AND
 # digest together (the digest is authoritative in FROM) and bump IMAGE_TAG.
-ARG IMAGE_TAG=0.23.6-e2ee.2
+ARG IMAGE_TAG=0.23.6-e2ee.3
 
 # Official Docker CLI + Buildx plugin matching dind/hermes-dind server version.
 FROM docker:29.10.1-cli@sha256:4e60c31615e83523afbb59773b25d055c0da9edcd5f80a4c6a6eebad49de1a25 AS docker-cli
@@ -55,6 +55,17 @@ RUN set -eux; \
 COPY --from=docker-cli /usr/local/bin/docker /usr/local/bin/docker
 COPY --from=docker-cli /usr/local/libexec/docker/cli-plugins/docker-buildx /usr/local/lib/docker/cli-plugins/docker-buildx
 RUN /usr/local/bin/docker --version && /usr/local/bin/docker buildx version
+
+# Install the locked pnpm tool into Hermes's managed tool store (/opt/hermes/tools)
+# so `hermes_cli.venv_sync.check_runtime` reports clean runtime sync, and expose
+# pnpm on PATH.
+RUN set -eux; \
+    hermes pm install --tools-only pnpm; \
+    pnpm_bin="$(find /opt/hermes/tools -maxdepth 3 -type f -name pnpm -executable | head -n 1)"; \
+    test -n "$pnpm_bin"; \
+    ln -sf "$pnpm_bin" /usr/local/bin/pnpm; \
+    /usr/local/bin/pnpm --version; \
+    /opt/hermes/.venv/bin/python -c "from pathlib import Path; from hermes_cli.venv_sync import check_runtime; err = check_runtime(Path('/opt/hermes')); assert err is None, err; print('runtime sync OK')"
 
 LABEL org.opencontainers.image.title="hermes-agent-matrix-e2ee" \
       org.opencontainers.image.description="hermes-agent with the matrix-e2ee extra (mautrix[encryption] + python-olm) baked into /opt/hermes/.venv" \
