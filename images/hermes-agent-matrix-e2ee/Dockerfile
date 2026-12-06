@@ -18,7 +18,7 @@
 # IMAGE_TAG is the pushed image tag - single source of truth, derived by the
 # build workflow via sed. When bumping the base: update the FROM tag AND
 # digest together (the digest is authoritative in FROM) and bump IMAGE_TAG.
-ARG IMAGE_TAG=0.23.6-e2ee.3
+ARG IMAGE_TAG=0.23.6-e2ee.4
 
 # Official Docker CLI + Buildx plugin matching dind/hermes-dind server version.
 FROM docker:29.10.1-cli@sha256:4e60c31615e83523afbb59773b25d055c0da9edcd5f80a4c6a6eebad49de1a25 AS docker-cli
@@ -60,8 +60,10 @@ RUN /usr/local/bin/docker --version && /usr/local/bin/docker buildx version
 # so `hermes_cli.venv_sync.check_runtime` reports clean runtime sync, and expose
 # pnpm on PATH.
 RUN set -eux; \
+    export HERMES_RUNTIME_DIR=/opt/hermes/tools; \
     hermes pm install --tools-only; \
     pnpm_bin="$(/opt/hermes/.venv/bin/python -c 'from pm.install import installed_package; p = installed_package("pnpm"); assert p and p.binary; print(p.binary)')"; \
+    case "$pnpm_bin" in /opt/hermes/tools/*) ;; *) echo "unexpected pnpm path: $pnpm_bin" >&2; exit 1 ;; esac; \
     ln -sf "$pnpm_bin" /usr/local/bin/pnpm; \
     /usr/local/bin/pnpm --version; \
     /opt/hermes/.venv/bin/python -c "from pathlib import Path; from hermes_cli.venv_sync import check_runtime; err = check_runtime(Path('/opt/hermes')); assert err is None, err; print('runtime sync OK')"
