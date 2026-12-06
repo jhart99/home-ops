@@ -61,8 +61,7 @@ RUN /usr/local/bin/docker --version && /usr/local/bin/docker buildx version
 # pnpm on PATH.
 RUN set -eux; \
     hermes pm install --tools-only; \
-    pnpm_bin="$(find /opt/hermes/tools -maxdepth 3 -type f -name pnpm -executable | head -n 1)"; \
-    test -n "$pnpm_bin"; \
+    pnpm_bin="$(/opt/hermes/.venv/bin/python -c 'from pm.install import installed_package; p = installed_package("pnpm"); assert p and p.binary; print(p.binary)')"; \
     ln -sf "$pnpm_bin" /usr/local/bin/pnpm; \
     /usr/local/bin/pnpm --version; \
     /opt/hermes/.venv/bin/python -c "from pathlib import Path; from hermes_cli.venv_sync import check_runtime; err = check_runtime(Path('/opt/hermes')); assert err is None, err; print('runtime sync OK')"
