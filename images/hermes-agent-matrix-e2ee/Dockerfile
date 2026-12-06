@@ -60,8 +60,7 @@ RUN /usr/local/bin/docker --version && /usr/local/bin/docker buildx version
 # so `hermes_cli.venv_sync.check_runtime` reports clean runtime sync, and expose
 # pnpm on PATH.
 RUN set -eux; \
-    export HERMES_RUNTIME_DIR=/opt/hermes/tools; \
-    hermes pm install --tools-only; \
+    /opt/hermes/.venv/bin/python -c 'from pm import ensure; ensure("pnpm", explicit=True)'; \
     pnpm_bin="$(/opt/hermes/.venv/bin/python -c 'from pm.install import installed_package; p = installed_package("pnpm"); assert p and p.binary; print(p.binary)')"; \
     case "$pnpm_bin" in /opt/hermes/tools/*) ;; *) echo "unexpected pnpm path: $pnpm_bin" >&2; exit 1 ;; esac; \
     ln -sf "$pnpm_bin" /usr/local/bin/pnpm; \
