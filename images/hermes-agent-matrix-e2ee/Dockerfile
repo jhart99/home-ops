@@ -60,7 +60,7 @@ RUN /usr/local/bin/docker --version && /usr/local/bin/docker buildx version
 # so `hermes_cli.venv_sync.check_runtime` reports clean runtime sync, and expose
 # pnpm on PATH.
 RUN set -eux; \
-    hermes pm install --tools-only pnpm; \
+    hermes pm install --tools-only; \
     pnpm_bin="$(find /opt/hermes/tools -maxdepth 3 -type f -name pnpm -executable | head -n 1)"; \
     test -n "$pnpm_bin"; \
     ln -sf "$pnpm_bin" /usr/local/bin/pnpm; \
