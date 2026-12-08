@@ -24,7 +24,7 @@ ARG IMAGE_TAG=0.23.6-e2ee.4
 FROM docker:29.10.1-cli@sha256:f65e9c50deb9606383e317aabf6ea5336a5e81721ff038de7ec988b998a6336c AS docker-cli
 
 # The exact official image currently deployed by the hermes HelmRelease.
-FROM nousresearch/hermes-agent:v0.23.6@sha256:0baca7f8fc79c3cac0b06d3537e8d2e98b5ee1283f2d7d73a763d42cabfa579b
+FROM nousresearch/hermes-agent:v1.0.0@sha256:0e964bd756f03328d591d12e5457259fdc494f014defc800dfe36798f9d392a8
 
 # The base image runs as root by default (upstream declares no USER);
 # explicit here so the install step cannot regress if upstream adds one.
