@@ -15,16 +15,16 @@
 # amd64 only: the hermes workload pins kubernetes.io/arch: amd64
 # (kubernetes/apps/ai/hermes/app/helmrelease.yaml defaultPodOptions).
 #
-# IMAGE_TAG is the pushed image tag - single source of truth, derived by the
-# build workflow via sed. When bumping the base: update the FROM tag AND
-# digest together (the digest is authoritative in FROM) and bump IMAGE_TAG.
-ARG IMAGE_TAG=0.23.6-e2ee.4
+# IMAGE_TAG is both the upstream nousresearch/hermes-agent version tag and the
+# pushed GHCR image tag - single source of truth, derived by the build workflow
+# via sed (e.g. v1.0.0 -> ghcr.io/jhart99/hermes-agent-matrix-e2ee:v1.0.0).
+ARG IMAGE_TAG=v1.0.0
 
 # Official Docker CLI + Buildx plugin matching dind/hermes-dind server version.
 FROM docker:29.10.1-cli@sha256:f65e9c50deb9606383e317aabf6ea5336a5e81721ff038de7ec988b998a6336c AS docker-cli
 
 # The exact official image currently deployed by the hermes HelmRelease.
-FROM nousresearch/hermes-agent:v1.0.0@sha256:0e964bd756f03328d591d12e5457259fdc494f014defc800dfe36798f9d392a8
+FROM nousresearch/hermes-agent:${IMAGE_TAG}
 
 # The base image runs as root by default (upstream declares no USER);
 # explicit here so the install step cannot regress if upstream adds one.

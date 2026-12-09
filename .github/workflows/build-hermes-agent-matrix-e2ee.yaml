@@ -31,12 +31,23 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      # Warm the docker.io pull path (runner IPs flake); the Dockerfile's
-      # FROM digest is authoritative for what actually gets built.
+      # Resolve IMAGE_TAG once from the Dockerfile so both the upstream base
+      # pre-pull and the pushed GHCR tag share a single source of truth
+      # (e.g. upstream v1.0.0 -> ghcr.io/jhart99/hermes-agent-matrix-e2ee:v1.0.0).
+      - name: Resolve image tag
+        run: |
+          tag="$(sed -n 's/^ARG IMAGE_TAG=//p' images/hermes-agent-matrix-e2ee/Dockerfile | head -n 1 | tr -d '"')"
+          if [ -z "${tag}" ]; then
+            echo "Failed to resolve IMAGE_TAG from Dockerfile" >&2
+            exit 1
+          fi
+          echo "IMAGE_TAG=${tag}" >> "${GITHUB_ENV}"
+
+      # Warm the docker.io pull path (runner IPs flake).
       - name: Pre-pull base image
         run: |
           for i in 1 2 3; do
-            docker pull nousresearch/hermes-agent:v0.23.6 && break
+            docker pull "nousresearch/hermes-agent:${IMAGE_TAG}" && break
             echo "pull attempt $i failed"; sleep 15
           done
 
@@ -46,10 +57,9 @@ jobs:
       - name: Build and push
         run: |
           set -o pipefail
-          tag="$(sed -n 's/^ARG IMAGE_TAG=//p' images/hermes-agent-matrix-e2ee/Dockerfile | head -n 1)"
-          docker build -t "ghcr.io/${{ github.repository_owner }}/hermes-agent-matrix-e2ee:${tag}" ./images/hermes-agent-matrix-e2ee 2>&1 | tee /tmp/build.log
-          docker push "ghcr.io/${{ github.repository_owner }}/hermes-agent-matrix-e2ee:${tag}" 2>&1 | tee -a /tmp/build.log
-          docker inspect --format '{{index .RepoDigests 0}}' "ghcr.io/${{ github.repository_owner }}/hermes-agent-matrix-e2ee:${tag}" > /tmp/digest.txt
+          docker build -t "ghcr.io/${{ github.repository_owner }}/hermes-agent-matrix-e2ee:${IMAGE_TAG}" ./images/hermes-agent-matrix-e2ee 2>&1 | tee /tmp/build.log
+          docker push "ghcr.io/${{ github.repository_owner }}/hermes-agent-matrix-e2ee:${IMAGE_TAG}" 2>&1 | tee -a /tmp/build.log
+          docker inspect --format '{{index .RepoDigests 0}}' "ghcr.io/${{ github.repository_owner }}/hermes-agent-matrix-e2ee:${IMAGE_TAG}" > /tmp/digest.txt
 
       - name: Print digest to pin
         if: success()
