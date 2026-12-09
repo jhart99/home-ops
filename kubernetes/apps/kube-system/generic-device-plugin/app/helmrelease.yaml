@@ -20,7 +20,7 @@ spec:
           generic-device-plugin:
             image:
               repository: ghcr.io/squat/generic-device-plugin
-              tag: latest@sha256:fb339fdbd5a6b7fab3427ed9cb5f8bb61d0a536a8650a631c5d60d11d48c5fe3
+              tag: latest@sha256:d057111a08c73fb0dee609fbc24666e58d9786732f96d74e05674c989e30c441
             args:
               - --log-level=info
               - --domain=rnatr.com
