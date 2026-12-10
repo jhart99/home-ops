@@ -21,7 +21,7 @@
 ARG IMAGE_TAG=v1.0.0
 
 # Official Docker CLI + Buildx plugin matching dind/hermes-dind server version.
-FROM docker:29.10.1-cli@sha256:f65e9c50deb9606383e317aabf6ea5336a5e81721ff038de7ec988b998a6336c AS docker-cli
+FROM docker:29.10.1-cli@sha256:960ff7847fdf81be967b26b92fb38d89a2c887452d9c4e235e82b39737183967 AS docker-cli
 
 # The exact official image currently deployed by the hermes HelmRelease.
 FROM nousresearch/hermes-agent:${IMAGE_TAG}
