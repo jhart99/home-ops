@@ -153,7 +153,7 @@ spec:
   headers:
     lateResponseHeaders:
       addIfAbsent:
-        - name: Content-Security-Policy
+        - name: Content-Security-Policy-Report-Only
           value: "default-src 'self' https://rnatr.com https://*.rnatr.com data:; img-src 'self' https://*.rnatr.com data:; script-src 'self' https://*.rnatr.com 'unsafe-inline'; style-src 'self' https://*.rnatr.com 'unsafe-inline';"
   http2:
     onInvalidMessage: TerminateStream
