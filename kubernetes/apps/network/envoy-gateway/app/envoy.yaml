@@ -150,6 +150,11 @@ spec:
     xForwardedFor:
       trustedCIDRs:
         - "10.42.0.0/16"
+  headers:
+    lateResponseHeaders:
+      addIfAbsent:
+        - name: Content-Security-Policy
+          value: "default-src 'self' https://rnatr.com https://*.rnatr.com data:;"
   http2:
     onInvalidMessage: TerminateStream
   http3: {}
