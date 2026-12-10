@@ -1,7 +1,7 @@
 # CUDA 13.0 for Blackwell GB10 (sm_121 / compute_121)
 # CUDA 12.8 only supports up to sm_120, but GB10 is sm_121.
 # "devel" includes nvcc so we can compile CUDA extensions like SageAttention.
-FROM nvcr.io/nvidia/cuda:13.5.0-devel-ubuntu24.04 AS builder
+FROM nvcr.io/nvidia/cuda:13.5.1-devel-ubuntu24.04 AS builder
 
 ARG DEBIAN_FRONTEND=noninteractive
 ARG COMFYUI_TAG=v0.47.5
@@ -59,7 +59,7 @@ RUN set -eux; \
     rm -rf /tmp/custom-nodes-src
 
 
-FROM nvcr.io/nvidia/cuda:13.5.0-runtime-ubuntu24.04 AS runner
+FROM nvcr.io/nvidia/cuda:13.5.1-runtime-ubuntu24.04 AS runner
 ARG COMFYUI_TAG=v0.47.5
 ENV TORCH_CUDA_ARCH_LIST="12.1"
 ENV CUDA_HOME=/usr/local/cuda
