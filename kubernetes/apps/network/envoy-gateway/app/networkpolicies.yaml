@@ -199,6 +199,8 @@ spec:
               protocol: TCP
             - port: "9119"
               protocol: TCP
+            - port: "9120"
+              protocol: TCP
             - port: "9428"
               protocol: TCP
             - port: "9999"
