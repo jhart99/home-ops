@@ -68,7 +68,7 @@ spec:
           daemon:
             image:
               repository: docker
-              tag: 29.10.1-dind-rootless@sha256:d12e914c6dbd549c4aa73d88ea64636cedce7e5b1320d89021f73a1a10774745
+              tag: 29.10.2-dind-rootless@sha256:eb37f58646a901dc7727cf448cae36daaefaba79de33b5058dab79aa4c04aefb
             resources:
               requests:
                 cpu: 50m
