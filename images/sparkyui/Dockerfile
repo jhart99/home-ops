@@ -4,13 +4,13 @@
 FROM nvcr.io/nvidia/cuda:13.5.1-devel-ubuntu24.04 AS builder
 
 ARG DEBIAN_FRONTEND=noninteractive
-ARG COMFYUI_TAG=v0.47.5
+ARG COMFYUI_TAG=v0.48.2
 ARG SAGEATTN_REF=main
 ENV TORCH_CUDA_ARCH_LIST="12.1"
 ENV CUDA_HOME=/usr/local/cuda
 ENV VENV=/opt/venv
 
-ADD https://raw.githubusercontent.com/Comfy-Org/ComfyUI/refs/tags/v0.47.5/requirements.txt /opt/ComfyUI/
+ADD https://raw.githubusercontent.com/Comfy-Org/ComfyUI/refs/tags/v0.48.2/requirements.txt /opt/ComfyUI/
 RUN ls -l /opt/ComfyUI
 
 # Base system deps
@@ -60,7 +60,7 @@ RUN set -eux; \
 
 
 FROM nvcr.io/nvidia/cuda:13.5.1-runtime-ubuntu24.04 AS runner
-ARG COMFYUI_TAG=v0.47.5
+ARG COMFYUI_TAG=v0.48.2
 ENV TORCH_CUDA_ARCH_LIST="12.1"
 ENV CUDA_HOME=/usr/local/cuda
 
