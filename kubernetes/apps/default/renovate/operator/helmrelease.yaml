@@ -33,9 +33,10 @@ spec:
       parentRefs:
         - name: envoy-internal
           namespace: network
-    valkey:
-      existingSecret: "renovate-operator-secret"
-      existingSecretKey: "dragonfly_url"
+    externalKeyValueStore:
+      existingSecret:
+        name: "renovate-operator-secret"
+        urlKey: "dragonfly_url"
     webhook:
       enabled: true
       # Explicit WEBHOOK_BASE_URL. The chart used to derive this from
