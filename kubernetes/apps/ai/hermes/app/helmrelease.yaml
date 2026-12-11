@@ -261,8 +261,8 @@ spec:
             - apiGroups:
                 - "batch"
               resources:
-                - jobs
-                - cronjobs
+                - "jobs"
+                - "cronjobs"
               verbs:
                 - "get"
                 - "list"
@@ -270,9 +270,9 @@ spec:
             - apiGroups:
                 - "networking.k8s.io"
               resources:
-                - ingresses
-                - ingressclasses
-                - networkpolicies
+                - "ingresses"
+                - "ingressclasses"
+                - "networkpolicies"
               verbs:
                 - "get"
                 - "list"
