@@ -18,7 +18,7 @@
 # IMAGE_TAG is both the upstream nousresearch/hermes-agent version tag and the
 # pushed GHCR image tag - single source of truth, derived by the build workflow
 # via sed (e.g. v1.0.0 -> ghcr.io/jhart99/hermes-agent-matrix-e2ee:v1.0.0).
-ARG IMAGE_TAG=v1.0.1
+ARG IMAGE_TAG=v1.0.2
 
 # Official Docker CLI + Buildx plugin matching dind/hermes-dind server version.
 FROM docker:29.10.1-cli@sha256:f65e9c50deb9606383e317aabf6ea5336a5e81721ff038de7ec988b998a6336c AS docker-cli
