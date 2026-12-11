@@ -10,5 +10,5 @@ components:
 
 resources:
   - ./namespace.yaml
-  # - ./forgejo-runner/ks.yaml
+  - ./forgejo-runner/ks.yaml
   - ./hermes-dind/ks.yaml
