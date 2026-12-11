@@ -151,6 +151,12 @@ spec:
           - backendRefs:
               - name: immich
                 port: *port
+            filters:
+              - type: ResponseHeaderModifier
+                responseHeaderModifier:
+                  set:
+                    - name: Content-Security-Policy
+                      value: "default-src 'self' https://rnatr.com https://*.rnatr.com data:; img-src 'self' https://*.rnatr.com data:; script-src 'self' https://*.rnatr.com 'unsafe-inline' 'unsafe-eval'; style-src 'self' https://*.rnatr.com 'unsafe-inline';"
     persistence:
       config:
         existingClaim: "{{ .Release.Name }}"
