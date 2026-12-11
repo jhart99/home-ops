@@ -119,6 +119,8 @@ spec:
         - ports:
             - port: "9119"
               protocol: TCP
+            - port: "9120"
+              protocol: TCP
             - port: "8642"
               protocol: TCP
     # Same-node Service RevNAT return traffic from dind/hermes-dind:2376
@@ -141,4 +143,6 @@ spec:
             - port: "8642"
               protocol: TCP
             - port: "9119"
+              protocol: TCP
+            - port: "9120"
               protocol: TCP
