@@ -42,7 +42,7 @@ spec:
           app:
             image:
               repository: ghcr.io/jhart99/hermes-agent-matrix-e2ee
-              tag: v1.0.1@sha256:4771ea37f674b6c6445d6145290b875845c6ea4b9062744d87e1668de01dd7bc
+              tag: v1.0.2@sha256:e550ef1faa95edab99c6e7ff87190d4dd713da117f1851052da29779acbdf678
               # repository: nousresearch/hermes-agent
               # tag: v0.23.6@sha256:0baca7f8fc79c3cac0b06d3537e8d2e98b5ee1283f2d7d73a763d42cabfa579b
             args:
