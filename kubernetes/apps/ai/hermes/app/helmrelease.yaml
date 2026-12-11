@@ -158,6 +158,12 @@ spec:
           - backendRefs:
               - identifier: app
                 port: 9119
+            filters:
+              - type: ResponseHeaderModifier
+                responseHeaderModifier:
+                  set:
+                    - name: Content-Security-Policy
+                      value: "default-src 'self' https://rnatr.com https://*.rnatr.com data:; img-src 'self' https://rnatr.com https://*.rnatr.com data: blob:; script-src 'self' https://rnatr.com https://*.rnatr.com 'unsafe-inline' 'unsafe-eval'; style-src 'self' https://rnatr.com https://*.rnatr.com 'unsafe-inline'; connect-src 'self' https://rnatr.com https://*.rnatr.com https://auth.rnatr.com wss://hermes.rnatr.com wss://hermes-webapp.rnatr.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self' https://rnatr.com https://*.rnatr.com https://auth.rnatr.com; frame-ancestors 'self' https://*.rnatr.com;"
       webapp:
         hostnames:
           - hermes-webapp.${SECRET_DOMAIN}
@@ -168,6 +174,12 @@ spec:
           - backendRefs:
               - identifier: app
                 port: 9120
+            filters:
+              - type: ResponseHeaderModifier
+                responseHeaderModifier:
+                  set:
+                    - name: Content-Security-Policy
+                      value: "default-src 'self' https://rnatr.com https://*.rnatr.com data:; img-src 'self' https://rnatr.com https://*.rnatr.com data: blob:; script-src 'self' https://rnatr.com https://*.rnatr.com 'unsafe-inline' 'unsafe-eval'; style-src 'self' https://rnatr.com https://*.rnatr.com 'unsafe-inline'; connect-src 'self' https://rnatr.com https://*.rnatr.com https://auth.rnatr.com wss://hermes.rnatr.com wss://hermes-webapp.rnatr.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self' https://rnatr.com https://*.rnatr.com https://auth.rnatr.com; frame-ancestors 'self' https://*.rnatr.com;"
 
     persistence:
       data:
@@ -249,8 +261,8 @@ spec:
             - apiGroups:
                 - "batch"
               resources:
-                - "jobs"
-                - "cronjobs"
+                - jobs
+                - cronjobs
               verbs:
                 - "get"
                 - "list"
@@ -258,9 +270,9 @@ spec:
             - apiGroups:
                 - "networking.k8s.io"
               resources:
-                - "ingresses"
-                - "ingressclasses"
-                - "networkpolicies"
+                - ingresses
+                - ingressclasses
+                - networkpolicies
               verbs:
                 - "get"
                 - "list"
