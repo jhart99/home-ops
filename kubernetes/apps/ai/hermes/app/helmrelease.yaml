@@ -66,6 +66,7 @@ spec:
               HERMES_GID: "10000"
               HERMES_HOME: /opt/data
               HERMES_UID: "10000"
+              HERMES_WEBAPP: "10000"
               HOME: /opt/data
               MATRIX_E2EE_MODE: optional
               MATRIX_ENCRYPTION: true
@@ -141,6 +142,8 @@ spec:
         ports:
           dashboard:
             port: 9119
+          webapp:
+            port: 9120
           gateway:
             port: 8642
 
@@ -155,6 +158,16 @@ spec:
           - backendRefs:
               - identifier: app
                 port: 9119
+      webapp:
+        hostnames:
+          - hermes-webapp.${SECRET_DOMAIN}
+        parentRefs:
+          - name: envoy-internal
+            namespace: network
+        rules:
+          - backendRefs:
+              - identifier: app
+                port: 9120
 
     persistence:
       data:
