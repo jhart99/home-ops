@@ -71,7 +71,7 @@ spec:
           app:
             image:
               repository: ghcr.io/jhart99/sparkyui
-              tag: 0.47.5@sha256:1ac3d3bf6b403494b69c49262fb106788ab2c2ae08c1fc0d8e842371bce20ad6
+              tag: 0.48.2@sha256:2ad7f92015efaa345c2e9e5fdb82cadfccf0f376647081b67dddfd1ccd9e0122
             securityContext:
               allowPrivilegeEscalation: false
               capabilities:
