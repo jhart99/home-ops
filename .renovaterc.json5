@@ -39,6 +39,18 @@
       '/^kustomization\\.ya?ml(?:\\.j2)?$/',
     ],
   },
+  hostRules: [
+    {
+      matchHost: 'git.b4mad.industries',
+      abortOnError: false,
+      abortIgnoreStatusCodes: [
+        500,
+        502,
+        503,
+        504,
+      ],
+    },
+  ],
   packageRules: [
     {
       description: 'Override Helmfile Dependency Name',
