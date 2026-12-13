@@ -67,3 +67,23 @@ spec:
         - ports:
             - port: "9443"
               protocol: TCP
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/cilium.io/ciliumnetworkpolicy_v2.json
+# Allow Tuppr controller HTTPS egress to OCI registries (e.g., factory.talos.dev, ghcr.io)
+# to check installer/kubelet image availability before starting node upgrades.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: tuppr-allow-registry-egress
+  namespace: system-upgrade
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: tuppr
+  egress:
+    - toEntities:
+        - world
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
