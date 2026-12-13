@@ -4,7 +4,9 @@
 # GitHub REST/GraphQL API over HTTPS. ToolHive proxy connects to kube-apiserver
 # and forwards to backend MCP pod on 8080.
 # Allow the GitHub MCP server HTTPS egress to api.github.com (GITHUB_API_URL)
-# and github.com, with Cilium L7 DNS proxy enabled for toFQDNs (issue #2240).
+# and github.com. The toFQDNs pin is currently NON-ENFORCING: Cilium's L7 DNS
+# proxy does not populate the FQDN cache under bpf.datapathMode: netkit
+# (issue #2240 finding), so the world:443 fallback below keeps egress working.
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
@@ -33,6 +35,16 @@ spec:
     - toFQDNs:
         - matchName: api.github.com
         - matchName: github.com
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+            - port: "443"
+              protocol: UDP
+    # Fallback: world:443 keeps egress working while the toFQDNs pin is
+    # non-enforcing (see header). Remove once FQDN matching works (#2240).
+    - toEntities:
+        - world
       toPorts:
         - ports:
             - port: "443"
