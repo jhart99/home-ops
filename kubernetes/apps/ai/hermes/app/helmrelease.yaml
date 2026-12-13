@@ -157,7 +157,7 @@ spec:
         rules:
           - backendRefs:
               - identifier: app
-                port: 9119
+                port: 9120
             filters:
               - type: ResponseHeaderModifier
                 responseHeaderModifier:
