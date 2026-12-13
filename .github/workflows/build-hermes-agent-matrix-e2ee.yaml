@@ -55,9 +55,12 @@ jobs:
       # single source of truth. amd64 only - the hermes workload pins
       # kubernetes.io/arch: amd64.
       - name: Build and push
+        env:
+          DOCKER_BUILDKIT: "1"
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -o pipefail
-          docker build -t "ghcr.io/${{ github.repository_owner }}/hermes-agent-matrix-e2ee:${IMAGE_TAG}" ./images/hermes-agent-matrix-e2ee 2>&1 | tee /tmp/build.log
+          docker build --secret id=github_token,env=GITHUB_TOKEN -t "ghcr.io/${{ github.repository_owner }}/hermes-agent-matrix-e2ee:${IMAGE_TAG}" ./images/hermes-agent-matrix-e2ee 2>&1 | tee /tmp/build.log
           docker push "ghcr.io/${{ github.repository_owner }}/hermes-agent-matrix-e2ee:${IMAGE_TAG}" 2>&1 | tee -a /tmp/build.log
           docker inspect --format '{{index .RepoDigests 0}}' "ghcr.io/${{ github.repository_owner }}/hermes-agent-matrix-e2ee:${IMAGE_TAG}" > /tmp/digest.txt
 

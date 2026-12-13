@@ -56,16 +56,54 @@ COPY --from=docker-cli /usr/local/bin/docker /usr/local/bin/docker
 COPY --from=docker-cli /usr/local/libexec/docker/cli-plugins/docker-buildx /usr/local/lib/docker/cli-plugins/docker-buildx
 RUN /usr/local/bin/docker --version && /usr/local/bin/docker buildx version
 
+# Install mise and use it to install atuin and agy into a shared read-only store
+# (/opt/mise), then symlink their binaries into /usr/local/bin so they are on
+# PATH for HERMES_UID (10000) without overriding MISE_DATA_DIR at runtime (so
+# runtime `mise` installs still write to /opt/data/.local/share/mise).
+RUN --mount=type=secret,id=github_token \
+    set -eux; \
+    if [ -s /run/secrets/github_token ]; then \
+        export GITHUB_TOKEN="$(cat /run/secrets/github_token)"; \
+    fi; \
+    curl -fsSL https://mise.run | MISE_INSTALL_PATH=/usr/local/bin/mise sh; \
+    chmod 0755 /usr/local/bin/mise; \
+    export MISE_DATA_DIR=/opt/mise \
+           MISE_CONFIG_DIR=/opt/mise/config \
+           MISE_CACHE_DIR=/tmp/mise-cache \
+           MISE_STATE_DIR=/tmp/mise-state \
+           MISE_YES=1; \
+    /usr/local/bin/mise use -g atuin@latest agy@latest; \
+    for tool in atuin agy; do \
+        tool_bin="$(/usr/local/bin/mise which "$tool")"; \
+        case "$tool_bin" in /opt/mise/*) ;; *) echo "unexpected $tool path: $tool_bin" >&2; exit 1 ;; esac; \
+        ln -sf "$tool_bin" "/usr/local/bin/$tool"; \
+    done; \
+    chmod -R a+rX /opt/mise; \
+    rm -rf /tmp/mise-cache /tmp/mise-state; \
+    /usr/local/bin/mise --version; \
+    /usr/local/bin/atuin --version; \
+    /usr/local/bin/agy --version
+
 # Install the locked pnpm tool into Hermes's managed tool store (/opt/hermes/tools)
 # so `hermes_cli.venv_sync.check_runtime` reports clean runtime sync, and expose
 # pnpm on PATH.
+#
+# pm writes /opt/hermes/tools/facts.json atomically via NamedTemporaryFile (mode
+# 0600, owned by root during build). At runtime s6-overlay drops privileges to
+# HERMES_UID (10000), so an unreadable facts.json causes pm.drift() to report
+# ffmpeg/ripgrep out of sync and breaks default-plugin workspace setup. Fix
+# permissions to world-readable, clean up build-time cache files, and verify
+# check_runtime as an unprivileged UID (65534).
 RUN set -eux; \
     HERMES_HOME=/opt/hermes /opt/hermes/.venv/bin/python -c 'from pm import ensure; ensure("pnpm", explicit=True)'; \
     pnpm_bin="$(/opt/hermes/.venv/bin/python -c 'from pm.install import installed_package; p = installed_package("pnpm"); assert p and p.binary; print(p.binary)')"; \
     case "$pnpm_bin" in /opt/hermes/tools/*) ;; *) echo "unexpected pnpm path: $pnpm_bin" >&2; exit 1 ;; esac; \
+    chmod 0644 /opt/hermes/tools/facts.json; \
+    chmod -R a+rX "$(dirname "$pnpm_bin")"; \
+    rm -rf /opt/hermes/cache; \
     ln -sf "$pnpm_bin" /usr/local/bin/pnpm; \
     /usr/local/bin/pnpm --version; \
-    /opt/hermes/.venv/bin/python -c "from pathlib import Path; from hermes_cli.venv_sync import check_runtime; err = check_runtime(Path('/opt/hermes')); assert err is None, err; print('runtime sync OK')"
+    /opt/hermes/.venv/bin/python -c "import os; os.setgid(65534); os.setuid(65534); from pathlib import Path; from hermes_cli.venv_sync import check_runtime; err = check_runtime(Path('/opt/hermes')); assert err is None, err; print('runtime sync OK (unprivileged)')"
 
 LABEL org.opencontainers.image.title="hermes-agent-matrix-e2ee" \
       org.opencontainers.image.description="hermes-agent with the matrix-e2ee extra (mautrix[encryption] + python-olm) baked into /opt/hermes/.venv" \
