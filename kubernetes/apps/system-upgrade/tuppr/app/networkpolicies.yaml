@@ -39,12 +39,15 @@ spec:
             - port: "50000"
               protocol: TCP
     # MAINTENANCE: 192.168.1.0/24 is the node LAN CIDR (talos-cp-1..3,
-    # talos-worker-5..6); keep in sync with node addressing.
+    # talos-worker-5..6, and control-plane VIP 192.168.1.5); keep in sync with node addressing.
+    # Port 50000 is Talos API; port 6443 is Kubernetes API VIP used by talosctl to cordon/drain nodes.
     - toCIDR:
         - 192.168.1.0/24
       toPorts:
         - ports:
             - port: "50000"
+              protocol: TCP
+            - port: "6443"
               protocol: TCP
 ---
 # yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/cilium.io/ciliumnetworkpolicy_v2.json
