@@ -72,8 +72,10 @@ spec:
               protocol: TCP
 ---
 # yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/cilium.io/ciliumnetworkpolicy_v2.json
-# Allow Tuppr controller HTTPS egress to OCI registries (e.g., factory.talos.dev, ghcr.io)
-# to check installer/kubelet image availability before starting node upgrades.
+# Allow Tuppr controller HTTPS egress to factory.talos.dev and ghcr.io to check
+# installer/kubelet image availability before starting node upgrades.
+# The DNS egress rule carries rules.dns so Cilium's L7 DNS proxy populates the
+# per-endpoint FQDN cache that the toFQDNs rule below depends on (issue #2240).
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
@@ -84,8 +86,22 @@ spec:
     matchLabels:
       app.kubernetes.io/name: tuppr
   egress:
-    - toEntities:
-        - world
+    - toEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: kube-system
+            k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: UDP
+            - port: "53"
+              protocol: TCP
+          rules:
+            dns:
+              - matchPattern: "*"
+    - toFQDNs:
+        - matchName: factory.talos.dev
+        - matchName: ghcr.io
       toPorts:
         - ports:
             - port: "443"
