@@ -77,6 +77,21 @@ spec:
     matchLabels:
       cnpg.io/cluster: ${APP}
   egress:
+    # DNS via kube-dns with Cilium L7 DNS proxy (rules.dns) so the toFQDNs
+    # rule below populates the per-endpoint FQDN cache (issue #2240).
+    - toEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: kube-system
+            k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: UDP
+            - port: "53"
+              protocol: TCP
+          rules:
+            dns:
+              - matchPattern: "*"
     - toFQDNs:
         - matchName: s3.rnatr.com
       toPorts:
