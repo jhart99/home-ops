@@ -76,6 +76,8 @@ spec:
 # installer/kubelet image availability before starting node upgrades.
 # The DNS egress rule carries rules.dns so Cilium's L7 DNS proxy populates the
 # per-endpoint FQDN cache that the toFQDNs rule below depends on (issue #2240).
+# NOTE: FQDN matching is currently NON-ENFORCING (netkit datapath finding) —
+# the world:443 fallback rule below keeps registry checks working.
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
@@ -102,6 +104,14 @@ spec:
     - toFQDNs:
         - matchName: factory.talos.dev
         - matchName: ghcr.io
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+    # Fallback: world:443 keeps registry checks working while the toFQDNs pin
+    # is non-enforcing (see above). Remove once FQDN matching works (#2240).
+    - toEntities:
+        - world
       toPorts:
         - ports:
             - port: "443"
