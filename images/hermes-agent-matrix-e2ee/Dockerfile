@@ -103,7 +103,7 @@ RUN set -eux; \
     rm -rf /opt/hermes/cache; \
     ln -sf "$pnpm_bin" /usr/local/bin/pnpm; \
     /usr/local/bin/pnpm --version; \
-    /opt/hermes/.venv/bin/python -c "import os; os.setgid(65534); os.setuid(65534); from pathlib import Path; from hermes_cli.venv_sync import check_runtime; err = check_runtime(Path('/opt/hermes')); assert err is None, err; print('runtime sync OK (unprivileged)')"
+    HERMES_HOME=/tmp /opt/hermes/.venv/bin/python -c "import os; os.setgid(65534); os.setuid(65534); from pathlib import Path; from hermes_cli.venv_sync import check_runtime; err = check_runtime(Path('/opt/hermes')); assert err is None, err; print('runtime sync OK (unprivileged)')"
 
 LABEL org.opencontainers.image.title="hermes-agent-matrix-e2ee" \
       org.opencontainers.image.description="hermes-agent with the matrix-e2ee extra (mautrix[encryption] + python-olm) baked into /opt/hermes/.venv" \
