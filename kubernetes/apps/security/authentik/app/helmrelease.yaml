@@ -91,6 +91,13 @@ spec:
               name: envoy-external
               namespace: network
               sectionName: https
+          rules:
+              filters:
+                - type: ResponseHeaderModifier
+                  responseHeaderModifier:
+                    set:
+                      - name: Content-Security-Policy
+                        value: "default-src 'self' https://rnatr.com https://*.rnatr.com data:; script-src 'self' https://*.rnatr.com 'unsafe-inline' 'unsafe-eval'; 'self'; img-src 'self' https://github.com https://cdn.jsdelivr.net https://raw.githubusercontent.com;"
       metrics:
         enabled: true
         serviceMonitor:
