@@ -16,3 +16,25 @@ spec:
     - fromEntities:
         - host
         - remote-node
+---
+# LowNodeUtilization reads utilization from Prometheus
+# (metricsUtilization.source: Prometheus). DNS and kube-apiserver are
+# covered by the cluster-wide CCNPs in kube-system/cilium.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: descheduler-allow-prometheus-egress
+  namespace: kube-system
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: descheduler
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: observability
+            app.kubernetes.io/name: prometheus
+      toPorts:
+        - ports:
+            - port: "9090"
+              protocol: TCP

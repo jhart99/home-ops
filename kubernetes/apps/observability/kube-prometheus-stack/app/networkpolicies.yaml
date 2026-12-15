@@ -151,6 +151,7 @@ spec:
 # Allow ingress to the prometheus server (port 9090):
 #   - from the envoy-internal proxies (prometheus.${SECRET_DOMAIN} HTTPRoute);
 #   - from in-cluster clients in observability (Grafana datasource, KEDA scalers, Kromgo);
+#   - from the descheduler in kube-system (LowNodeUtilization utilization queries);
 #   - from the node for kubelet probes (/-/healthy, /-/ready).
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
@@ -178,6 +179,16 @@ spec:
         - host
         - remote-node
         - kube-apiserver
+      toPorts:
+        - ports:
+            - port: "9090"
+              protocol: TCP
+    # descheduler (kube-system) queries utilization metrics for
+    # LowNodeUtilization (metricsUtilization.source: Prometheus).
+    - fromEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: kube-system
+            app.kubernetes.io/name: descheduler
       toPorts:
         - ports:
             - port: "9090"
