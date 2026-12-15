@@ -23,7 +23,7 @@ spec:
           cpu: 10m
           memory: 78Mi
         limits:
-          memory: 90Mi
+          memory: 180Mi
       podSecurityContext:
         runAsNonRoot: true
         seccompProfile:
