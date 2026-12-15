@@ -15,6 +15,9 @@ spec:
     deschedulerPolicy:
       metricsProviders:
         - source: KubernetesMetrics
+        - source: Prometheus
+          prometheus:
+            url: http://kube-prometheus-stack-prometheus.observability.svc.cluster.local:9090
       profiles:
         - name: Default
           pluginConfig:
@@ -24,19 +27,27 @@ spec:
                   defaultDisabled:
                     - FailedBarePods
                     - PodsWithLocalStorage
-                    - SystemCriticalPods
             - name: LowNodeUtilization
               args:
                 metricsUtilization:
-                  source: KubernetesMetrics
+                  source: Prometheus
+                  prometheus:
+                    # Pod working set as a fraction of (pod working set + MemAvailable):
+                    # ~true utilization on normal nodes, and it accounts for memory
+                    # carved out of unified memory (GB10 GPU) that no cgroup reports.
+                    query: >-
+                      label_replace((sum by (node) (container_memory_working_set_bytes{container=""})
+                      or (0 * count by (node) (kube_node_info))), "instance", "$1", "node", "(.*)")
+                      / on(instance) group_left()
+                      (label_replace((sum by (node) (container_memory_working_set_bytes{container=""})
+                      or (0 * count by (node) (kube_node_info))), "instance", "$1", "node", "(.*)")
+                      + on(instance) group_left()
+                      label_replace(node_memory_MemAvailable_bytes * on(instance) group_left(nodename)
+                      node_uname_info, "instance", "$1", "nodename", "(.*)"))
                 thresholds:
-                  cpu: 30
-                  memory: 30
-                  pods: 40
+                  MetricResource: 30
                 targetThresholds:
-                  cpu: 50
-                  memory: 50
-                  pods: 75
+                  MetricResource: 50
             - name: RemoveFailedPods
               args:
                 reasons:
