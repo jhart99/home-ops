@@ -75,7 +75,7 @@ spec:
                 memory: 256Mi
               limits:
                 cpu: 2000m
-                memory: 2Gi
+                memory: 3Gi
             securityContext:
               # Rootless dockerd runs as UID 1000 with internal userns remapping (rootlesskit),
               # but still requires privileged: true for unmasked /proc and nested namespaces
@@ -106,7 +106,7 @@ spec:
                 memory: 100Mi
               limits:
                 cpu: 1000m
-                memory: 200Mi
+                memory: 300Mi
             command:
               - "sh"
               - "-c"
