@@ -106,7 +106,7 @@ spec:
                 memory: 100Mi
               limits:
                 cpu: 1000m
-                memory: 200Mi
+                memory: 300Mi
             command:
               - "sh"
               - "-c"
