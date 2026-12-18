@@ -8,7 +8,7 @@ General purpose user applications and services. This namespace contains most of 
 |-----|-------------|------------|
 | **blog** | Personal blog site. | `helmrelease`, `httproute` |
 | **forgejo** | Lightweight self-hosted Git service (Gitea fork). | `helmrelease`, `postgresql`, `dragonfly`, `storage` |
-| **freshrss** | Self-hosted RSS feed aggregator. | `helmrelease`, `postgresql` |
+| **freshrss** | Self-hosted RSS feed aggregator. | `helmrelease`, `postgresql`, `httproute`, `backendtrafficpolicy` |
 | **home-assistant** | Core home automation hub with Zigbee/Z-Wave integration. | `helmrelease`, `multus`, `storage` |
 | **immich** | High-performance self-hosted photo and video management. | `helmrelease`, `postgresql`, `dragonfly`, `machine-learning` |
 | **mosquitto** | MQTT broker for IoT device communication. | `helmrelease` |
