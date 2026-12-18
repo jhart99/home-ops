@@ -1,0 +1,34 @@
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/gateway.envoyproxy.io/backendtrafficpolicy_v1alpha1.json
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: BackendTrafficPolicy
+metadata:
+  name: freshrss-csp-collector
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: freshrss-csp-collector
+  requestBuffer:
+    # SECURITY: >16KB POST -> HTTP 413 at the edge. Scoped to the collector
+    # route only (never the app route — requestBuffer would cap app uploads
+    # and break streaming/WebSocket). The collector also enforces its own
+    # 16KB cap in-process as defense in depth.
+    limit: 16384
+  rateLimit:
+    local:
+      rules:
+        # SECURITY: per-client bucket of 120 requests/minute (sourceCIDR
+        # type Distinct = one bucket per client IP). Browsers batch violation
+        # reports and flush them in bursts — a single page load can emit
+        # several reports at once — so a shared bucket would 429 legitimate
+        # report flushes. 120/min per client leaves an order of magnitude of
+        # headroom for real browser reporting while bounding how much
+        # forged-report volume one anonymous client can push through this
+        # unauthenticated POST surface into the collector.
+        - clientSelectors:
+            - sourceCIDR:
+                type: Distinct
+                value: 0.0.0.0/0
+          limit:
+            requests: 120
+            unit: Minute
