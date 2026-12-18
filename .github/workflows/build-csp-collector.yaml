@@ -1,0 +1,81 @@
+---
+# yaml-language-server: $schema=https://json.schemastore.org/github-workflow.json
+name: Build CSP Collector Image
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - images/csp-collector/**
+  pull_request:
+    paths:
+      - images/csp-collector/**
+
+permissions:
+  contents: read
+  packages: write
+  issues: write
+jobs:
+  build:
+    name: Build and push
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # Context values live in env, never interpolated into run: blocks
+    # (SEC-08 script-injection hygiene).
+    env:
+      REGISTRY_OWNER: ${{ github.repository_owner }}
+      REPO: ${{ github.repository }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      # stdlib-only module: no download step needed. A failing test run fails
+      # this step and therefore the whole workflow; it runs before
+      # login/build/push so failing tests gate PRs pre-merge (qa-004).
+      - name: Run Go tests
+        run: |
+          docker run --name csp-collector-test -w /src \
+            -v "$PWD/images/csp-collector:/src" \
+            golang:1.25-bookworm go test ./...
+
+      - name: Login to GHCR
+        if: github.event_name != 'pull_request'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # amd64 only: no docker/setup-buildx-action pin exists in any workflow of
+      # this repo and inventing a SHA is forbidden, so the build stays
+      # single-arch (same precedent as build-rea-mcp.yaml).
+      - name: Build and push
+        if: github.event_name != 'pull_request'
+        run: |
+          set -o pipefail
+          docker build -t "ghcr.io/$REGISTRY_OWNER/csp-collector:0.1.0" ./images/csp-collector 2>&1 | tee /tmp/build.log
+          docker push "ghcr.io/$REGISTRY_OWNER/csp-collector:0.1.0" 2>&1 | tee -a /tmp/build.log
+          docker inspect --format '{{index .RepoDigests 0}}' "ghcr.io/$REGISTRY_OWNER/csp-collector:0.1.0" > /tmp/digest.txt
+
+      - name: Print digest to pin
+        if: github.event_name != 'pull_request'
+        run: |
+          echo "csp-collector image digest: $(cat /tmp/digest.txt)"
+
+      # This comment is how downstream PRs learn the pushed digest: post the
+      # fully-qualified digest + run URL to the tracking issue. Skipped on
+      # pull_request runs so PR gating only runs tests (qa-004).
+      - name: Report image digest to issue #2316
+        if: success() && github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          digest="$(cat /tmp/digest.txt)"
+          echo "csp-collector image digest: ${digest}"
+          {
+            echo "csp-collector image digest: ${digest}"
+            echo "Workflow run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+          } > /tmp/digest-report.md
+          gh api "repos/$REPO/issues/2316/comments" -f body="$(cat /tmp/digest-report.md)"
