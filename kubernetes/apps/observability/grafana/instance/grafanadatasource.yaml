@@ -31,3 +31,25 @@ spec:
     jsonData:
       implementation: prometheus
     url: http://alertmanager-operated.observability.svc.cluster.local:9093
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/grafana.integreatly.org/grafanadatasource_v1beta1.json
+apiVersion: grafana.integreatly.org/v1beta1
+kind: GrafanaDatasource
+metadata:
+  name: victorialogs
+spec:
+  instanceSelector:
+    matchLabels:
+      grafana.internal/instance: grafana
+  plugins:
+    - name: victoriametrics-logs-datasource
+      # Verified 2026-12-18: https://grafana.com/api/plugins/victoriametrics-logs-datasource -> "version": "0.36.1"
+      # Cross-check: https://github.com/VictoriaMetrics/victorialogs-datasource/releases/latest -> v0.36.1
+      version: 0.36.1
+  datasource:
+    type: victoriametrics-logs-datasource
+    name: victorialogs
+    access: proxy
+    jsonData:
+      maxLines: 1000
+    url: http://victoria-logs-server.observability.svc.cluster.local:9428

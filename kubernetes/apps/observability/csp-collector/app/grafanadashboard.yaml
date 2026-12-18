@@ -1,0 +1,39 @@
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/grafana.integreatly.org/grafanadashboard_v1beta1.json
+#
+# KUSTOMIZATION PATCH — app/kustomization.yaml is owned by another agent.
+# Append exactly this block (publisher applies it later):
+#
+#   resources:
+#     ...existing...
+#     - ./grafanadashboard.yaml
+#   configMapGenerator:
+#     - name: csp-collector-dashboard
+#       files:
+#         - csp-dashboard.json=./resources/csp-dashboard.json
+#   generatorOptions:
+#     disableNameSuffixHash: true
+#     annotations:
+#       kustomize.toolkit.fluxcd.io/substitute: disabled
+#
+# The substitute-disabled annotation is MANDATORY: csp-dashboard.json embeds
+# ${DS_PROMETHEUS} / ${DS_VICTORIALOGS} input placeholders that grafana-operator
+# resolves at import time; Flux postBuild substitution would destroy them.
+# Precedent: kubernetes/apps/observability/gatus/app/kustomization.yaml.
+apiVersion: grafana.integreatly.org/v1beta1
+kind: GrafanaDashboard
+metadata:
+  name: csp-collector
+spec:
+  allowCrossNamespaceImport: true
+  instanceSelector:
+    matchLabels:
+      grafana.internal/instance: grafana
+  datasources:
+    - datasourceName: prometheus
+      inputName: DS_PROMETHEUS
+    - datasourceName: victorialogs
+      inputName: DS_VICTORIALOGS
+  configMapRef:
+    name: csp-collector-dashboard
+    key: csp-dashboard.json
