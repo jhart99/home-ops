@@ -51,8 +51,11 @@ type batchItem struct {
 	Body *reportBody `json:"body"`
 }
 
-// reportBody carries every report field the collector consumes. Field names
-// match the CSP Reporting API / legacy csp-report JSON keys verbatim.
+// reportBody carries every report field the collector consumes. The JSON
+// tags name the spec-hyphenated (legacy) spelling; UnmarshalJSON below
+// additionally accepts the key families real browsers actually send over
+// the Reporting API (Chromium camelCase, Firefox/Safari URI-caps, legacy
+// script-sample).
 type reportBody struct {
 	EffectiveDirective string `json:"effective-directive"`
 	ViolatedDirective  string `json:"violated-directive"`
@@ -61,6 +64,79 @@ type reportBody struct {
 	OriginalPolicy     string `json:"original-policy"`
 	Disposition        string `json:"disposition"`
 	Sample             string `json:"sample"`
+}
+
+// Accepted JSON key families per field, in precedence order: the
+// spec-hyphenated form first (it wins when a payload carries both
+// families and both are non-empty), then Chromium's camelCase Reporting
+// API keys, then Firefox/Safari URI-caps variants, then the legacy
+// script-sample spellings of "sample".
+var (
+	effectiveDirectiveKeys = []string{"effective-directive", "effectiveDirective"}
+	violatedDirectiveKeys  = []string{"violated-directive", "violatedDirective"}
+	blockedURIKeys         = []string{"blocked-uri", "blockedURL", "blockedURI", "blockedUri"}
+	documentURIKeys        = []string{"document-uri", "documentURL", "documentURI", "documentUri"}
+	originalPolicyKeys     = []string{"original-policy", "originalPolicy"}
+	dispositionKeys        = []string{"disposition"}
+	sampleKeys             = []string{"sample", "script-sample", "scriptSample"}
+)
+
+// UnmarshalJSON decodes a report body from any key family real browsers
+// emit instead of only the hyphenated spec keys (INPUT-SIDE parse
+// widening; everything downstream is unchanged). For each field the first
+// alias in precedence order carrying a non-empty string wins, so the
+// hyphenated spec key beats every lookalike when both are present. A
+// present alias whose value is not a JSON string fails the parse, which
+// surfaces as ignored{malformed} exactly like the struct parser did for
+// a mistyped spec key. JSON null under an alias is treated as absent.
+func (b *reportBody) UnmarshalJSON(data []byte) error {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	var err error
+	if b.EffectiveDirective, err = firstNonEmpty(fields, effectiveDirectiveKeys); err != nil {
+		return err
+	}
+	if b.ViolatedDirective, err = firstNonEmpty(fields, violatedDirectiveKeys); err != nil {
+		return err
+	}
+	if b.BlockedURI, err = firstNonEmpty(fields, blockedURIKeys); err != nil {
+		return err
+	}
+	if b.DocumentURI, err = firstNonEmpty(fields, documentURIKeys); err != nil {
+		return err
+	}
+	if b.OriginalPolicy, err = firstNonEmpty(fields, originalPolicyKeys); err != nil {
+		return err
+	}
+	if b.Disposition, err = firstNonEmpty(fields, dispositionKeys); err != nil {
+		return err
+	}
+	if b.Sample, err = firstNonEmpty(fields, sampleKeys); err != nil {
+		return err
+	}
+	return nil
+}
+
+// firstNonEmpty returns the first alias present in fields whose value is a
+// non-empty JSON string. Absent aliases and JSON null are skipped; an
+// alias present with a non-string value returns the decode error.
+func firstNonEmpty(fields map[string]json.RawMessage, aliases []string) (string, error) {
+	for _, key := range aliases {
+		raw, ok := fields[key]
+		if !ok {
+			continue
+		}
+		var s string
+		if err := json.Unmarshal(raw, &s); err != nil {
+			return "", fmt.Errorf("report field %q: %w", key, err)
+		}
+		if s != "" {
+			return s, nil
+		}
+	}
+	return "", nil
 }
 
 func (a *application) routes() http.Handler {
