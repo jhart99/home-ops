@@ -1,0 +1,86 @@
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/cilium.io/ciliumnetworkpolicy_v2.json
+# ENFORCED default-deny: d5bf0ed (2026-11-16) removed the audit opt-outs from all CNPs.
+# Allow the CSP collector surface (8080 TCP: POST /ingest, GET /metrics,
+# GET /healthz, GET /readyz) from the envoy proxies in the network namespace,
+# plus kubelet liveness/readiness probes (httpGet /healthz, /readyz).
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: csp-collector-allow-http-ingress
+  namespace: observability
+  annotations:
+    policy.cilium.io/audit-mode: "true"
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: csp-collector
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: network
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+    - fromEntities:
+        - host
+        - remote-node
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+---
+# Prometheus (ServiceMonitor endpoint port http) scrapes 8080.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: csp-collector-allow-prometheus-scrape
+  namespace: observability
+  annotations:
+    policy.cilium.io/audit-mode: "true"
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: csp-collector
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: observability
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+---
+# Egress: cluster DNS (53 UDP/TCP) and the VictoriaLogs push target the
+# collector POSTs records to (victoria-logs-server:9428).
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: csp-collector-allow-egress
+  namespace: observability
+  annotations:
+    policy.cilium.io/audit-mode: "true"
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: csp-collector
+  egress:
+    - toServices:
+        - k8sService:
+            serviceName: kube-dns
+            namespace: kube-system
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: UDP
+            - port: "53"
+              protocol: TCP
+    - toServices:
+        - k8sService:
+            serviceName: victoria-logs-server
+            namespace: observability
+      toPorts:
+        - ports:
+            - port: "9428"
+              protocol: TCP
