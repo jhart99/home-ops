@@ -18,8 +18,11 @@ schemas set `additionalProperties: false`.
 
 ## Step 1 — App rule: inject Reporting-Endpoints + Report-Only CSP
 
-This is the app's normal serving rule. It does two things: **strip** whatever
-CSP/Reporting headers the backend sends, and **set** the edge-managed pair.
+This is the app's normal serving rule. It does two things: **strip** any
+upstream CSP header not overwritten by `set` (during Report-Only discovery,
+`Content-Security-Policy` must be in `remove:` so the app's own enforced header
+doesn't interfere; `set:` already overwrites `Reporting-Endpoints` and
+`Content-Security-Policy-Report-Only`), and **set** the edge-managed pair.
 Verdict keys used: `route.<name>.rules[].filters[].type` (enum includes
 `ResponseHeaderModifier`), `route.<name>.rules[].filters[].responseHeaderModifier.remove[]`
 (array of header names, max 16) and `.set[]` (`{name, value}`, both required,
@@ -250,15 +253,39 @@ Notes:
 - [ ] **Zero violations across a full pass plus a soak period** (no
       `csp_violations_total` increase for `app=<target>` at the current
       version for the agreed soak window).
-- [ ] Final PR promotes to **enforced** `Content-Security-Policy`: change the
-      app rule's `set` value from `Content-Security-Policy-Report-Only` to
-      `Content-Security-Policy` (keep `report-to`/`report-uri` tail so reports
-      keep flowing), keeping the same policy string, and **bump
-      `X-CSP-Policy-Version` again**.
-- [ ] Optionally retain a stricter Report-Only layer as an additional `set`
-      header alongside the enforced one.
+- [ ] Final PR promotes to **enforced** `Content-Security-Policy`:
+      - Add `Content-Security-Policy` to the app rule's `set` list (keeping the
+        `report-to csp-endpoint; report-uri /__csp-collector` tail so violations
+        keep reporting under `disposition="Enforce"`). At promotion time, you
+        may also simplify repeated `'self'` directives into
+        `default-src 'self'; object-src 'none'` (e.g. `freshrss` v3:
+        `default-src 'self'; object-src 'none'; img-src https: data:; report-to csp-endpoint; report-uri /__csp-collector`).
+      - **Retain a matching or stricter `Content-Security-Policy-Report-Only`
+        header in `set`** alongside `Content-Security-Policy` (e.g. testing
+        `base-uri 'self'; form-action 'self'` — note: do **not** put
+        `frame-ancestors` in Report-Only because browsers ignore it there).
+        Keeping `Content-Security-Policy-Report-Only` in `set` suppresses the
+        gateway `addIfAbsent` fleet baseline so the promoted app does not emit
+        `envoy-baseline` noise, and lets you drop `remove:` completely since
+        all three headers are overwritten by `set`.
+      - **Bump `X-CSP-Policy-Version`** by 1 in the collector `HTTPRoute`.
 - [ ] Human review + merge; Flux reconciles; confirm enforced header in the
       browser and that violations still report.
+
+### Promoted example (`freshrss` v3)
+
+```yaml
+            filters:
+              - type: ResponseHeaderModifier
+                responseHeaderModifier:
+                  set:
+                    - name: Reporting-Endpoints
+                      value: 'csp-endpoint="/__csp-collector"'
+                    - name: Content-Security-Policy
+                      value: "default-src 'self'; object-src 'none'; img-src https: data:; report-to csp-endpoint; report-uri /__csp-collector"
+                    - name: Content-Security-Policy-Report-Only
+                      value: "default-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; img-src https: data:; report-to csp-endpoint; report-uri /__csp-collector"
+```
 
 ## Troubleshooting: breakage -> directive
 
@@ -272,10 +299,18 @@ Notes:
 | Pasted / dropped images broken | `img-src blob:` / `data:` |
 | Background or service worker dead | `worker-src blob:` |
 
-Two directive quirks to remember:
+Four directive / routing quirks to remember:
 
 - **`connect-src` must name `wss://` hosts explicitly** — `'self'` does not
   reliably match websocket upgrades.
 - **`form-action` never falls back to `default-src`** — if it is absent,
   form submissions are governed separately; always set it explicitly when the
   app posts forms (login pages, OIDC).
+- **`frame-ancestors` is ignored in `Content-Security-Policy-Report-Only`** —
+  per CSP3, browsers ignore it in report-only mode and emit a console warning;
+  only include it in enforced `Content-Security-Policy`.
+- **Watch for app CSP self-tests triggering `'unsafe-eval'`:** some apps (e.g.
+  FreshRSS `main.js`) intentionally run `new Function()` inside a `try/catch`
+  to verify that CSP *blocks* `eval`. In Report-Only mode that self-test fires
+  a single `script-src` / `eval` report — do **not** allow `'unsafe-eval'`
+  without confirming it isn't a self-test or browser extension.

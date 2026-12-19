@@ -9,6 +9,8 @@ on:
       - "kubernetes/apps/**"
       - "scripts/check-schemas.py"
       - "scripts/check-cnp-truth.sh"
+      - "scripts/csp-check.py"
+      - "scripts/test_csp_check.py"
       - ".github/workflows/schema-check.yaml"
   pull_request:
     branches: ["main"]
@@ -16,6 +18,8 @@ on:
       - "kubernetes/apps/**"
       - "scripts/check-schemas.py"
       - "scripts/check-cnp-truth.sh"
+      - "scripts/csp-check.py"
+      - "scripts/test_csp_check.py"
       - ".github/workflows/schema-check.yaml"
 
 concurrency:
@@ -29,6 +33,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
 
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -38,3 +44,14 @@ jobs:
 
       - name: Check CNP comment/field truth
         run: sh scripts/check-cnp-truth.sh
+
+      - name: Run CSP Linter Unit Tests
+        run: python3 -m unittest scripts/test_csp_check.py
+
+      - name: Check CSP Policies & Collector Routes
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            python3 scripts/csp-check.py --diff-base "origin/${{ github.base_ref }}"
+          else
+            python3 scripts/csp-check.py --diff-base HEAD~1
+          fi

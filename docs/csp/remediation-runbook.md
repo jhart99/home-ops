@@ -54,6 +54,14 @@ are noise for the current remediation pass. Aggregate by `directive` and
 Also check `csp_reports_ignored_total{reason}` and `csp_ship_failures_total`
 for pipeline health; a spike there means telemetry gaps, not policy problems.
 
+For **fleet-wide discovery** on non-onboarded internal apps (covered by the
+gateway `ClientTrafficPolicy` baseline), query `app="envoy-baseline"`,
+`policy_version="1"` in Prometheus or group by `document_uri` in VictoriaLogs:
+
+```
+app:envoy-baseline policy_version:1 | stats by (document_uri, directive, blocked_origin) count()
+```
+
 ## Step 3 — Enrich anomalies
 
 When violations involve `'unsafe-inline'`, `'unsafe-eval'`, or unrecognized
@@ -84,7 +92,9 @@ Apply these rules mechanically:
 1. **Merge** each new `blocked_origin` into the directive that reported it —
    no duplicate entries; normalize to origin form where the browser reported a
    full URI of an already-listed origin.
-2. **Preserve verbatim**: `default-src 'none'` (until promotion), the
+2. **Preserve verbatim**: `default-src 'none'` during Report-Only discovery
+   (at promotion to enforced CSP, repeated `'self'` directives may be
+   simplified to `default-src 'self'; object-src 'none'`), the
    `report-to csp-endpoint; report-uri /__csp-collector` tail, and the
    `Reporting-Endpoints` header value.
 3. **Append `'report-sample'`** to source-list directives (e.g.
@@ -93,8 +103,14 @@ Apply these rules mechanically:
 4. **Increment `X-CSP-Policy-Version` by exactly 1** — in the collector
    route's `RequestHeaderModifier set` value **and** keep it consistent with
    the app rule's policy in the same change.
-5. `'unsafe-inline'` on `script-src` is **not** an automatic merge: see the
-   guardrails below.
+5. **`'unsafe-inline'` and `'unsafe-eval'` on `script-src` are never automatic
+   merges:** verify via VictoriaLogs and app source before proposing either.
+   In particular, single-count `eval` reports can come from app CSP self-tests
+   (e.g. FreshRSS `main.js` testing `Function()`) or browser extensions.
+6. **At promotion:** keep a matching or stricter `Content-Security-Policy-Report-Only`
+   header in `set` alongside `Content-Security-Policy` so Envoy Gateway's
+   `addIfAbsent` fleet baseline does not re-attach and emit `envoy-baseline`
+   reports. Do not put `frame-ancestors` in `Content-Security-Policy-Report-Only`.
 
 ## Step 5 — Propose
 

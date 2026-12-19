@@ -13,11 +13,17 @@ This document set covers spec sections 2.1, 2.2, 2.4, 2.5, 3 and 4
 
 ```
 browser
-  -> Envoy Gateway edge (per-app route)
-       - inject Reporting-Endpoints + Content-Security-Policy-Report-Only
-       - strip backend Content-Security-Policy / Report-Only / Reporting-Endpoints
-       - collector route (/__csp-collector) sets X-CSP-App + X-CSP-Policy-Version,
-         rewrites to /ingest, rate-limits + caps body at 256 KiB
+  -> Envoy Gateway edge
+       [onboarded app route]
+         - set Reporting-Endpoints (csp-endpoint="/__csp-collector") + CSP / Report-Only
+         - strip any backend CSP header not overwritten by set
+         - per-app collector route (/__csp-collector) sets X-CSP-App=<app> +
+           X-CSP-Policy-Version=<N>, rewrites to /ingest, rate-limits + caps body at 256 KiB
+       [non-onboarded internal app]
+         - ClientTrafficPolicy addIfAbsent adds Reporting-Endpoints
+           (fleet-csp="https://csp-collector.<domain>/ingest") + baseline CSP-Report-Only
+         - shared collector route (https://csp-collector.<domain>/ingest) sets
+           X-CSP-App=envoy-baseline + X-CSP-Policy-Version="1", rate-limits + caps body at 256 KiB
   -> app backend (normal traffic)  |  csp-collector (observability:8080)
   -> Prometheus (counters)  +  VictoriaLogs (structured report records)
   -> Grafana dashboard ($app / $policy_version variables)
@@ -30,8 +36,9 @@ browser
 
 | Component | Location | Notes |
 |---|---|---|
-| App rule (edge headers) | The app's chart `route` values (app-template 5.3.0) or its raw `httproute.yaml` for raw-routed apps | `ResponseHeaderModifier` filter: `remove` backend CSP headers, `set` `Reporting-Endpoints` + `Content-Security-Policy-Report-Only` (spec §2.1) |
+| App rule (edge headers) | The app's chart `route` values (app-template 5.3.0+) or its raw `httproute.yaml` for raw-routed apps | `ResponseHeaderModifier` filter: `set` `Reporting-Endpoints` + `Content-Security-Policy-Report-Only` (and `Content-Security-Policy` once promoted); `remove` only headers not overwritten by `set` (spec §2.1) |
 | Collector HTTPRoute (per app) | One raw `HTTPRoute` in the app's namespace | Same hostname as the app, `PathPrefix /__csp-collector`, `URLRewrite` -> `/ingest`, `RequestHeaderModifier` sets `X-CSP-App` / `X-CSP-Policy-Version`, `backendRefs` -> `csp-collector.observability:8080` |
+| Fleet baseline collector HTTPRoute + BTP | `kubernetes/apps/observability/csp-collector/app/{httproute,backendtrafficpolicy}.yaml` | Dedicated `csp-collector.${SECRET_DOMAIN}` on `envoy-internal` (`Exact /ingest`), sets `X-CSP-App: envoy-baseline` + `X-CSP-Policy-Version: "1"`, 256 KiB body cap + 120 req/min per-client rate limit; same namespace as Service so no ReferenceGrant needed |
 | BackendTrafficPolicy (per app) | App namespace, targets the collector HTTPRoute | `requestBuffer.limit 262144` (413 oversized bodies) + `rateLimit.local` per-client bucket (120 requests/Minute) |
 | ReferenceGrant | `observability` namespace (shared, one entry per app namespace) | `gateway.networking.k8s.io/v1beta1`; required or the cross-namespace backendRef is rejected with `RefNotPermitted` |
 | csp-collector | `observability` namespace (shared) | Stateless report collector; `automountServiceAccountToken: false`, read-only root filesystem, strict resource limits, enforces its own 256 KiB body cap |
@@ -143,16 +150,40 @@ full YAML):
 ### Fleet baseline interaction
 
 The fleet-wide `ClientTrafficPolicy` in
-`kubernetes/apps/network/envoy-gateway/app/envoy.yaml` adds a
-`Content-Security-Policy-Report-Only` header to every response via
-`lateResponseHeaders.addIfAbsent`. For onboarded apps the route-level
-`ResponseHeaderModifier` `set` makes that header present first, so the
-`addIfAbsent` baseline does **not** double-add — exactly **one**
-`CSP-Report-Only` header is expected (post-merge check:
-`curl -sI https://<app>` shows a single header). Non-onboarded apps keep
-the fleet baseline. If a doubled header is ever observed, treat it as a
-regression of this contract and fix it via the per-route `set` — never by
-editing the fleet baseline.
+`kubernetes/apps/network/envoy-gateway/app/envoy.yaml` adds two headers to
+every response via `lateResponseHeaders.addIfAbsent`:
+
+- `Reporting-Endpoints: fleet-csp="https://csp-collector.${SECRET_DOMAIN}/ingest"`
+- `Content-Security-Policy-Report-Only` (permissive same-domain baseline with
+  `report-to fleet-csp; report-uri https://csp-collector.${SECRET_DOMAIN}/ingest`)
+
+Key mechanics to keep in mind:
+
+- **Dedicated collector hostname (`csp-collector.${SECRET_DOMAIN}`):** Envoy
+  Gateway evaluates exact hostnames before wildcards (`*.${SECRET_DOMAIN}`), so
+  a single wildcard `/__csp-collector` route cannot catch requests to apps that
+  have their own exact-hostname `HTTPRoute`. Non-onboarded internal apps
+  therefore report cross-origin to `https://csp-collector.${SECRET_DOMAIN}/ingest`
+  (browsers send both `application/reports+json` and `application/csp-report`
+  without CORS preflight). All fleet-baseline reports share
+  `X-CSP-App: envoy-baseline`, `X-CSP-Policy-Version: "1"` in Prometheus, while
+  VictoriaLogs `document_uri` identifies the exact app URL.
+- **No endpoint collision:** The fleet baseline uses endpoint name `fleet-csp`
+  while onboarded apps use `csp-endpoint`, preventing fleet headers from ever
+  routing into an onboarded app's `/__csp-collector` stream.
+- **Onboarded apps (discovery phase):** The app route's `ResponseHeaderModifier`
+  `set` makes both `Reporting-Endpoints` and `Content-Security-Policy-Report-Only`
+  present first, so `addIfAbsent` does **not** double-add — exactly **one**
+  `CSP-Report-Only` header is emitted (`curl -sI https://<app>`).
+- **Promoted apps (enforce phase):** If a promoted app only sets
+  `Content-Security-Policy` and drops `Content-Security-Policy-Report-Only`,
+  `addIfAbsent` will re-inject the fleet baseline `Content-Security-Policy-Report-Only`
+  header onto it, causing `envoy-baseline` reports whenever the app's enforced
+  policy intentionally allows sources the fleet baseline does not (e.g.
+  `img-src https:` on FreshRSS). Promoted apps should therefore keep a matching
+  or stricter `Content-Security-Policy-Report-Only` header in `set` alongside
+  `Content-Security-Policy` (which also eliminates the need for `remove:` since
+  all three headers are overwritten).
 
 ## Lifecycle (spec §3)
 

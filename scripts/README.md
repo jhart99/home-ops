@@ -9,6 +9,7 @@ Utility scripts for cluster management and bootstrapping.
 | `bootstrap-apps.sh` | Orchestrates the initial deployment of core cluster components (Cilium, Flux, etc.) |
 | `cilium-netpol-audit.py` | Audits Cilium NetworkPolicies against live Prometheus & Hubble metrics (finds unaccounted `match=all` flows, coverage %, scrape targets) |
 | `cilium-endpoint-inspect.py` | Inspects a pod's Cilium Endpoint ID, Security Identity, and realized BPF policy rules/counters |
+| `csp-check.py` | Lints CSP headers, Envoy Gateway header modifiers, collector `HTTPRoute`s, `BackendTrafficPolicy` limits, `ReferenceGrant`s, and `X-CSP-Policy-Version` bumps (pure stdlib, runs in CI) |
 | `lib/common.sh` | Shared shell functions for logging, environment checking, and dependency validation |
 
 ## Usage
