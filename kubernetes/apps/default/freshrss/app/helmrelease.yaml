@@ -71,7 +71,7 @@ spec:
                     - name: Reporting-Endpoints
                       value: 'csp-endpoint="/__csp-collector"'
                     - name: Content-Security-Policy-Report-Only
-                      value: "default-src 'none'; report-to csp-endpoint; report-uri /__csp-collector"
+                      value: "default-src 'none'; img-src 'self' data: https:; script-src 'self' 'unsafe-eval'; style-src-elem 'self'; font-src 'self'; manifest-src 'self'; connect-src 'self'; report-to csp-endpoint; report-uri /__csp-collector"
     persistence:
       data:
         existingClaim: "{{ .Release.Name }}"
