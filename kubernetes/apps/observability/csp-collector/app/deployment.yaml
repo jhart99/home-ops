@@ -25,8 +25,8 @@ spec:
           type: RuntimeDefault
       containers:
         - name: csp-collector
-          # digest reported by build-csp-collector on merge of the parser-fix PR (issue #2316)
-          image: ghcr.io/jhart99/csp-collector:0.1.0@sha256:6ebf4bc50cc9e4c31ec51d621c5032b10f6317519f7688ae0de3c20c48456166
+          # digest reported by build-csp-collector on merge of the body-limit fix PR (issue #2316)
+          image: ghcr.io/jhart99/csp-collector:0.1.0@sha256:1101498fe6c33976fd152c2f3dcd055f20edcdd583ec3a56fd3c1b7fbaf5cb31
           imagePullPolicy: IfNotPresent
           ports:
             - name: http
