@@ -18,7 +18,13 @@ const (
 	// listenAddr is the port Envoy Gateway forwards violation reports to.
 	listenAddr = ":8080"
 	// maxBodyBytes caps any ingest payload; larger bodies get 413.
-	maxBodyBytes = 16 * 1024
+	// 256 KiB (was the spec's 16 KB example): real browser Reporting API
+	// batches coalesce every pending violation into one POST with each
+	// report's full original-policy string, and live batches measure
+	// 17-33 KB — a 16 KB cap dropped them. Abuse is bounded by the edge
+	// per-client rate limit and the bounded queue, so the cap only needs
+	// to be strict, not minimal.
+	maxBodyBytes = 256 * 1024
 	// maxHeaderBytes bounds request headers (SEC-01): the net/http default
 	// is 1MiB, which is far more than the edge-injected X-CSP-* headers
 	// plus a normal browser request need.
