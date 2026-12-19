@@ -27,7 +27,7 @@ spec:
               - name: X-CSP-App
                 value: freshrss
               - name: X-CSP-Policy-Version
-                value: "1"
+                value: "2"
       backendRefs:
         - name: csp-collector
           namespace: observability
