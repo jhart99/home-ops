@@ -125,7 +125,7 @@ func TestVector15_MalformedJSON(t *testing.T) {
 	}
 }
 
-// TestVector16_BodyTooLarge413: payloads over 16384 bytes get 413, both via
+// TestVector16_BodyTooLarge413: payloads over 262144 bytes get 413, both via
 // the early Content-Length gate and via the capped read (chunked bodies).
 func TestVector16_BodyTooLarge413(t *testing.T) {
 	app, fake := newTestApp(t)
@@ -154,10 +154,10 @@ func TestVector16_BodyTooLarge413(t *testing.T) {
 	}
 }
 
-// TestVector16b_BodyBoundaryExact16384 (qa-005): the exact 16384-byte
-// body is accepted (204), while the 16385-byte side is covered by
+// TestVector16b_BodyBoundaryExact262144 (qa-005): the exact 262144-byte
+// body is accepted (204), while the 262145-byte side is covered by
 // TestVector16 above.
-func TestVector16b_BodyBoundaryExact16384(t *testing.T) {
+func TestVector16b_BodyBoundaryExact262144(t *testing.T) {
 	app, fake := newTestApp(t)
 
 	// Valid batch padded with spaces to exactly maxBodyBytes -> 204 + record.
@@ -174,20 +174,20 @@ func TestVector16b_BodyBoundaryExact16384(t *testing.T) {
 	}
 	rec := postIngest(t, app, "application/reports+json", exact, appHeaders)
 	if rec.Code != 204 {
-		t.Errorf("valid 16384-byte body: status = %d, want 204", rec.Code)
+		t.Errorf("valid 262144-byte body: status = %d, want 204", rec.Code)
 	}
 	if records := fake.waitRecords(t, 1); len(records) != 1 {
 		t.Errorf("shipped %d records, want 1", len(records))
 	}
 
-	// Junk padded to exactly 16384 -> still 204 + ignored{malformed}.
+	// Junk padded to exactly 262144 -> still 204 + ignored{malformed}.
 	junk := "not json at all" + strings.Repeat(" ", maxBodyBytes-len("not json at all"))
 	if len(junk) != maxBodyBytes {
 		t.Fatalf("junk body = %d bytes, want exactly %d", len(junk), maxBodyBytes)
 	}
 	rec = postIngest(t, app, "application/reports+json", junk, appHeaders)
 	if rec.Code != 204 {
-		t.Errorf("junk 16384-byte body: status = %d, want 204", rec.Code)
+		t.Errorf("junk 262144-byte body: status = %d, want 204", rec.Code)
 	}
 	if got := app.metrics.ignoredCount("malformed"); got != 1 {
 		t.Errorf("ignored{malformed} = %d, want 1", got)

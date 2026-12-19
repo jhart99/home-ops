@@ -9,11 +9,16 @@ spec:
       kind: HTTPRoute
       name: freshrss-csp-collector
   requestBuffer:
-    # SECURITY: >16KB POST -> HTTP 413 at the edge. Scoped to the collector
-    # route only (never the app route — requestBuffer would cap app uploads
-    # and break streaming/WebSocket). The collector also enforces its own
-    # 16KB cap in-process as defense in depth.
-    limit: 16384
+    # SECURITY: >256 KiB POST -> HTTP 413 at the edge. Real browser
+    # Reporting API batches on this app have been observed at 17-33 KB
+    # (browsers coalesce all pending violations into one POST, each report
+    # carrying its full original-policy string), so the cap is a strict
+    # 256 KiB ceiling sized to never drop a legitimate batch; abuse is
+    # bounded by the 120/min per-client rate limit below. Scoped to the
+    # collector route only (never the app route — requestBuffer would cap
+    # app uploads and break streaming/WebSocket). The collector also
+    # enforces its own 256 KiB cap in-process as defense in depth.
+    limit: 262144
   rateLimit:
     local:
       rules:
