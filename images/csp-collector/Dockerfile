@@ -2,7 +2,7 @@
 # and ships normalized JSON records to VictoriaLogs. No third-party Go
 # modules (go.mod has zero requires), so the build stage needs no network
 # access beyond the base image.
-FROM golang:1.25-bookworm AS build
+FROM golang:1.27-bookworm AS build
 WORKDIR /src
 COPY go.mod ./
 COPY *.go ./
