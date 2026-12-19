@@ -1,0 +1,28 @@
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/gateway.envoyproxy.io/backendtrafficpolicy_v1alpha1.json
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: BackendTrafficPolicy
+metadata:
+  name: csp-collector
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: csp-collector
+  requestBuffer:
+    # SECURITY: >256 KiB POST -> HTTP 413 at the edge, matching the
+    # collector's in-process cap as defense in depth.
+    limit: 262144
+  rateLimit:
+    local:
+      rules:
+        # SECURITY: per-client bucket (120 req/min) to bound forged-report
+        # volume on this unauthenticated POST endpoint while leaving headroom
+        # for multi-app browser report flushes.
+        - clientSelectors:
+            - sourceCIDR:
+                type: Distinct
+                value: 0.0.0.0/0
+          limit:
+            requests: 120
+            unit: Minute

@@ -153,8 +153,10 @@ spec:
   headers:
     lateResponseHeaders:
       addIfAbsent:
+        - name: Reporting-Endpoints
+          value: 'fleet-csp="https://csp-collector.${SECRET_DOMAIN}/ingest"'
         - name: Content-Security-Policy-Report-Only
-          value: "default-src 'self' https://rnatr.com https://*.rnatr.com data:; img-src 'self' https://*.rnatr.com data:; script-src 'self' https://*.rnatr.com 'unsafe-inline'; style-src 'self' https://*.rnatr.com 'unsafe-inline';"
+          value: "default-src 'self' https://${SECRET_DOMAIN} https://*.${SECRET_DOMAIN} data:; img-src 'self' https://*.${SECRET_DOMAIN} data:; script-src 'self' https://*.${SECRET_DOMAIN} 'unsafe-inline'; style-src 'self' https://*.${SECRET_DOMAIN} 'unsafe-inline'; report-to fleet-csp; report-uri https://csp-collector.${SECRET_DOMAIN}/ingest"
   http2:
     onInvalidMessage: TerminateStream
   http3: {}
