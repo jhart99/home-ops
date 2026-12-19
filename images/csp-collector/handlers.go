@@ -13,7 +13,7 @@ import (
 )
 
 // Record field caps (SEC-03): body-derived strings are truncated on rune
-// boundaries before shipping/labeling so one 16KiB report cannot grow the
+// boundaries before shipping/labeling so one 256 KiB report cannot grow the
 // queue, batch marshalling, or metric label values without bound.
 const (
 	maxDocumentURILen    = 2048
