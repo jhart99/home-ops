@@ -194,7 +194,7 @@ spec:
       kind: HTTPRoute
       name: freshrss-csp-collector
   requestBuffer:
-    limit: 16384                           # >16KB POST -> HTTP 413 at the edge
+    limit: 262144                          # >256 KiB POST -> HTTP 413 at the edge
   rateLimit:
     local:
       rules:
@@ -212,14 +212,14 @@ Notes:
 - `requestBuffer` buffers the whole request before proxying — it is only safe
   here because the collector route is a small non-streaming POST endpoint; never
   attach it to an app route (it would cap app uploads and break streaming/WebSocket).
-- The collector also enforces its own 16KB cap in-process (defense in depth).
+- The collector also enforces its own 256 KiB cap in-process (defense in depth).
 
 ## Step 5 — Verify
 
 1. Flux reconciles; the new HTTPRoute/BTP show `Accepted` /
    `AcceptedRefs` conditions with no `RefNotPermitted`.
 2. `curl -X POST https://<app-host>/__csp-collector -H 'Content-Type: application/reports+json' -d '{...}'`
-   returns `204`; a >16KB body returns `413`; >120 requests/Minute from one
+   returns `204`; a >256 KiB body returns `413`; >120 requests/Minute from one
    client IP start returning `429`.
 3. Load the app in a browser: `document.documentElement` carries the injected
    `Content-Security-Policy-Report-Only` and `Reporting-Endpoints`; the

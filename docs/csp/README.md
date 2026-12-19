@@ -17,7 +17,7 @@ browser
        - inject Reporting-Endpoints + Content-Security-Policy-Report-Only
        - strip backend Content-Security-Policy / Report-Only / Reporting-Endpoints
        - collector route (/__csp-collector) sets X-CSP-App + X-CSP-Policy-Version,
-         rewrites to /ingest, rate-limits + caps body at 16KB
+         rewrites to /ingest, rate-limits + caps body at 256 KiB
   -> app backend (normal traffic)  |  csp-collector (observability:8080)
   -> Prometheus (counters)  +  VictoriaLogs (structured report records)
   -> Grafana dashboard ($app / $policy_version variables)
@@ -32,9 +32,9 @@ browser
 |---|---|---|
 | App rule (edge headers) | The app's chart `route` values (app-template 5.3.0) or its raw `httproute.yaml` for raw-routed apps | `ResponseHeaderModifier` filter: `remove` backend CSP headers, `set` `Reporting-Endpoints` + `Content-Security-Policy-Report-Only` (spec §2.1) |
 | Collector HTTPRoute (per app) | One raw `HTTPRoute` in the app's namespace | Same hostname as the app, `PathPrefix /__csp-collector`, `URLRewrite` -> `/ingest`, `RequestHeaderModifier` sets `X-CSP-App` / `X-CSP-Policy-Version`, `backendRefs` -> `csp-collector.observability:8080` |
-| BackendTrafficPolicy (per app) | App namespace, targets the collector HTTPRoute | `requestBuffer.limit 16384` (413 oversized bodies) + `rateLimit.local` per-client bucket (120 requests/Minute) |
+| BackendTrafficPolicy (per app) | App namespace, targets the collector HTTPRoute | `requestBuffer.limit 262144` (413 oversized bodies) + `rateLimit.local` per-client bucket (120 requests/Minute) |
 | ReferenceGrant | `observability` namespace (shared, one entry per app namespace) | `gateway.networking.k8s.io/v1beta1`; required or the cross-namespace backendRef is rejected with `RefNotPermitted` |
-| csp-collector | `observability` namespace (shared) | Stateless report collector; `automountServiceAccountToken: false`, read-only root filesystem, strict resource limits, enforces its own 16KB body cap |
+| csp-collector | `observability` namespace (shared) | Stateless report collector; `automountServiceAccountToken: false`, read-only root filesystem, strict resource limits, enforces its own 256 KiB body cap |
 | ServiceMonitor | `observability` | Scrapes csp-collector `/metrics` every **30s** |
 | Prometheus | `observability` | Stores the counter contract below |
 | VictoriaLogs | `observability` (`victoria-logs-server.observability.svc.cluster.local:9428`) | **Direct push** from csp-collector via `/insert/jsonline` (no fluent-bit hop: avoids the fluent-bit `app`-label rename collision and yields deterministic fields) |
@@ -43,7 +43,13 @@ browser
 ## Collector HTTP contract (spec §2.2)
 
 - `POST /ingest` (`application/reports+json` or `application/csp-report`) -> `204`.
-- Body > 16384 bytes -> `413` (also enforced at the edge by `requestBuffer.limit`).
+- Body > 262144 bytes (256 KiB) -> `413` (also enforced at the edge by `requestBuffer.limit`).
+  The cap is strict but sized for reality: browsers coalesce all pending
+  violations into a single Reporting API POST carrying each report's full
+  original-policy string, and real batches on this app have been observed at
+  17-33 KB — a 16 KB cap (the spec's example value) dropped them. Abuse of
+  the larger body is bounded by the edge per-client rate limit (120
+  requests/Minute) and the collector's bounded queue.
 - Malformed report -> `204` + `csp_reports_ignored_total{reason="malformed"}`.
 - `GET /metrics`, `GET /healthz`, `GET /readyz` -> `200`.
 - Trusted edge-injected headers (collector route `set` = overwrite): `X-CSP-App`,
@@ -114,7 +120,7 @@ full YAML):
    `backendRefs [{name: csp-collector, namespace: observability, port: 8080}]`).
    Needs a `gateway.networking.k8s.io/v1beta1` ReferenceGrant in `observability`
    allowing HTTPRoutes to reference the `csp-collector` Service. A
-   BackendTrafficPolicy targets **this route**: `spec.requestBuffer.limit 16384`
+   BackendTrafficPolicy targets **this route**: `spec.requestBuffer.limit 262144`
    (413s oversized bodies) + `rateLimit.local` rules
    (`clientSelectors sourceCIDR type Distinct` = per-client bucket;
    limit 120 requests/Minute).
@@ -170,7 +176,7 @@ editing the fleet baseline.
   justification** (prefer hashes/nonces; `style-src` may stay pragmatic).
 - Collector runs with **no Kubernetes API access**
   (`automountServiceAccountToken: false`), **read-only root filesystem**,
-  **strict resource limits**, **edge rate limiting + 16KB body cap**
+  **strict resource limits**, **edge rate limiting + 256 KiB body cap**
   (plus its own in-process cap as defense in depth).
 
 ## Spec coverage map
