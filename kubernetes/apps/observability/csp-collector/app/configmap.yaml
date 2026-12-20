@@ -35,7 +35,7 @@ data:
         },
         "grafana.${SECRET_DOMAIN}": {
           "app": "grafana",
-          "policy_version": "1"
+          "policy_version": "2"
         },
         "hermes.${SECRET_DOMAIN}": {
           "app": "hermes",
