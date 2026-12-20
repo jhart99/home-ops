@@ -9,6 +9,10 @@ data:
       "default_app": "envoy-baseline",
       "default_policy_version": "1",
       "hosts": {
+        "${SECRET_DOMAIN}": {
+          "app": "blog",
+          "policy_version": "1"
+        },
         "auth.${SECRET_DOMAIN}": {
           "app": "authentik",
           "policy_version": "4"
