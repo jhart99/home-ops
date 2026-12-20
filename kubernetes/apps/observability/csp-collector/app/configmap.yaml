@@ -63,7 +63,7 @@ data:
         },
         "paperless.${SECRET_DOMAIN}": {
           "app": "paperless",
-          "policy_version": "1"
+          "policy_version": "2"
         },
         "pihole.${SECRET_DOMAIN}": {
           "app": "pihole",
