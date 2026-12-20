@@ -13,6 +13,14 @@ data:
           "app": "freshrss",
           "policy_version": "4"
         },
+        "hermes.${SECRET_DOMAIN}": {
+          "app": "hermes",
+          "policy_version": "1"
+        },
+        "hermes-webapp.${SECRET_DOMAIN}": {
+          "app": "hermes",
+          "policy_version": "1"
+        },
         "immich.${SECRET_DOMAIN}": {
           "app": "immich",
           "policy_version": "3"
