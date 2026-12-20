@@ -17,6 +17,10 @@ data:
           "app": "authentik",
           "policy_version": "4"
         },
+        "forgejo.${SECRET_DOMAIN}": {
+          "app": "forgejo",
+          "policy_version": "1"
+        },
         "freshrss.${SECRET_DOMAIN}": {
           "app": "freshrss",
           "policy_version": "4"
