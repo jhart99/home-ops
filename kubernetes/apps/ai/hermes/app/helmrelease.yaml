@@ -168,26 +168,6 @@ spec:
                       value: "default-src 'self' https://${SECRET_DOMAIN} https://*.${SECRET_DOMAIN} data:; img-src 'self' https://${SECRET_DOMAIN} https://*.${SECRET_DOMAIN} data: blob:; script-src 'self' https://${SECRET_DOMAIN} https://*.${SECRET_DOMAIN} 'unsafe-inline' 'unsafe-eval'; style-src 'self' https://${SECRET_DOMAIN} https://*.${SECRET_DOMAIN} 'unsafe-inline'; connect-src 'self' https://${SECRET_DOMAIN} https://*.${SECRET_DOMAIN} https://auth.${SECRET_DOMAIN} wss://hermes.${SECRET_DOMAIN} wss://hermes-webapp.${SECRET_DOMAIN}; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self' https://${SECRET_DOMAIN} https://*.${SECRET_DOMAIN} https://auth.${SECRET_DOMAIN}; frame-ancestors 'self' https://*.${SECRET_DOMAIN}; report-to csp-endpoint; report-uri https://csp-collector.${SECRET_DOMAIN}/ingest"
                     - name: Content-Security-Policy-Report-Only
                       value: "default-src 'none'; report-to csp-endpoint; report-uri https://csp-collector.${SECRET_DOMAIN}/ingest"
-      webapp:
-        hostnames:
-          - hermes-webapp.${SECRET_DOMAIN}
-        parentRefs:
-          - name: envoy-internal
-            namespace: network
-        rules:
-          - backendRefs:
-              - identifier: app
-                port: 9120
-            filters:
-              - type: ResponseHeaderModifier
-                responseHeaderModifier:
-                  set:
-                    - name: Reporting-Endpoints
-                      value: 'csp-endpoint="https://csp-collector.${SECRET_DOMAIN}/ingest"'
-                    - name: Content-Security-Policy
-                      value: "default-src 'self' https://${SECRET_DOMAIN} https://*.${SECRET_DOMAIN} data:; img-src 'self' https://${SECRET_DOMAIN} https://*.${SECRET_DOMAIN} data: blob:; script-src 'self' https://${SECRET_DOMAIN} https://*.${SECRET_DOMAIN} 'unsafe-inline' 'unsafe-eval'; style-src 'self' https://${SECRET_DOMAIN} https://*.${SECRET_DOMAIN} 'unsafe-inline'; connect-src 'self' https://${SECRET_DOMAIN} https://*.${SECRET_DOMAIN} https://auth.${SECRET_DOMAIN} wss://hermes.${SECRET_DOMAIN} wss://hermes-webapp.${SECRET_DOMAIN}; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self' https://${SECRET_DOMAIN} https://*.${SECRET_DOMAIN} https://auth.${SECRET_DOMAIN}; frame-ancestors 'self' https://*.${SECRET_DOMAIN}; report-to csp-endpoint; report-uri https://csp-collector.${SECRET_DOMAIN}/ingest"
-                    - name: Content-Security-Policy-Report-Only
-                      value: "default-src 'none'; report-to csp-endpoint; report-uri https://csp-collector.${SECRET_DOMAIN}/ingest"
 
     persistence:
       data:
