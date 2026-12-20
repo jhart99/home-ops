@@ -15,7 +15,7 @@ data:
         },
         "immich.${SECRET_DOMAIN}": {
           "app": "immich",
-          "policy_version": "1"
+          "policy_version": "2"
         }
       }
     }
