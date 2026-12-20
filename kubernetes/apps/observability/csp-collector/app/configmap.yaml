@@ -11,7 +11,7 @@ data:
       "hosts": {
         "freshrss.${SECRET_DOMAIN}": {
           "app": "freshrss",
-          "policy_version": "3"
+          "policy_version": "4"
         }
       }
     }

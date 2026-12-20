@@ -65,11 +65,11 @@ spec:
                 responseHeaderModifier:
                   set:
                     - name: Reporting-Endpoints
-                      value: 'csp-endpoint="/__csp-collector"'
+                      value: 'csp-endpoint="https://csp-collector.${SECRET_DOMAIN}/ingest"'
                     - name: Content-Security-Policy
-                      value: "default-src 'self'; object-src 'none'; img-src https: data:; report-to csp-endpoint; report-uri /__csp-collector"
+                      value: "default-src 'self'; object-src 'none'; img-src https: data:; report-to csp-endpoint; report-uri https://csp-collector.${SECRET_DOMAIN}/ingest"
                     - name: Content-Security-Policy-Report-Only
-                      value: "default-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; img-src https: data:; report-to csp-endpoint; report-uri /__csp-collector"
+                      value: "default-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; img-src https: data:; report-to csp-endpoint; report-uri https://csp-collector.${SECRET_DOMAIN}/ingest"
     persistence:
       data:
         existingClaim: "{{ .Release.Name }}"
