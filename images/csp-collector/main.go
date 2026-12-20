@@ -54,7 +54,17 @@ func main() {
 	ship := newShipper(os.Getenv("VICTORIALOGS_URL"), metrics)
 	go ship.run()
 
-	app := &application{metrics: metrics, shipper: ship, now: time.Now}
+	var registry *appsRegistry
+	if cfgPath := os.Getenv("APPS_CONFIG_PATH"); cfgPath != "" {
+		var err error
+		registry, err = newAppsRegistry(cfgPath)
+		if err != nil {
+			log.Fatalf("load APPS_CONFIG_PATH: %v", err)
+		}
+		log.Printf("loaded apps allowlist from %s (%d host(s))", cfgPath, len(registry.snapshot().hosts))
+	}
+
+	app := &application{metrics: metrics, shipper: ship, registry: registry, now: time.Now}
 	srv := newServer(app.routes())
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT)

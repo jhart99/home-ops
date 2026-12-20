@@ -36,11 +36,13 @@ const (
 // missing header.
 var appIDRe = regexp.MustCompile(`^[a-z0-9._-]{1,` + strconv.Itoa(maxAppIDLen) + `}$`)
 
-// application wires the HTTP handlers to metrics and the shipping queue.
+// application wires the HTTP handlers to metrics, optional hostname allowlist
+// registry, and the shipping queue.
 type application struct {
-	metrics *metrics
-	shipper *shipper
-	now     func() time.Time
+	metrics  *metrics
+	shipper  *shipper
+	registry *appsRegistry
+	now      func() time.Time
 }
 
 // batchItem is one element of a Reporting API (application/reports+json)
@@ -172,16 +174,53 @@ func (a *application) handleIngest(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// X-CSP-App / X-CSP-Policy-Version are set (and client values overwritten)
-	// by Envoy Gateway at the edge; a missing or invalid app id means we
-	// cannot attribute the violation, so the report is dropped but still
-	// acknowledged (SEC-01: length + charset validation).
-	appID := r.Header.Get("X-CSP-App")
-	if !appIDRe.MatchString(appID) {
+	// by Envoy Gateway at the edge. When an appsRegistry is mounted
+	// (APPS_CONFIG_PATH) and the request arrived via the shared collector
+	// route (missing X-CSP-App or X-CSP-App == default_app), each report's
+	// hostname is matched against the trusted ConfigMap allowlist before
+	// falling back to default_app. Invalid non-empty X-CSP-App headers always
+	// fail closed (SEC-01).
+	rawApp := r.Header.Get("X-CSP-App")
+	if rawApp != "" && !appIDRe.MatchString(rawApp) {
 		a.metrics.ignore("missing_app_header")
 		w.WriteHeader(http.StatusNoContent)
 		return
 	}
-	policyVersion := policyVersionFrom(r.Header.Get("X-CSP-Policy-Version"))
+	snap := a.registry.snapshot()
+	useAllowlist := snap != nil && (rawApp == "" || (snap.defaultApp != "" && rawApp == snap.defaultApp))
+	if !useAllowlist && rawApp == "" {
+		a.metrics.ignore("missing_app_header")
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+
+	headerPV := policyVersionFrom(r.Header.Get("X-CSP-Policy-Version"))
+	fallbackHost := extractHost(r.Header.Get("Origin"))
+	if fallbackHost == "" {
+		fallbackHost = extractHost(r.Header.Get("Referer"))
+	}
+	fallbackApp := rawApp
+	fallbackPV := headerPV
+	if fallbackApp == "" && snap != nil && snap.defaultApp != "" {
+		fallbackApp = snap.defaultApp
+		fallbackPV = snap.defaultPolicyVersion
+	}
+
+	recordWithAttribution := func(b reportBody) {
+		if !useAllowlist {
+			a.record(rawApp, headerPV, b)
+			return
+		}
+		if resolvedApp, resolvedPV, ok := snap.resolveHost(b.DocumentURI, fallbackHost); ok {
+			a.record(resolvedApp, resolvedPV, b)
+			return
+		}
+		if fallbackApp == "" {
+			a.metrics.ignore("missing_app_header")
+			return
+		}
+		a.record(fallbackApp, fallbackPV, b)
+	}
 
 	// Only the two contract content types are accepted; anything else
 	// (including parameters-stripped lookalikes) is 204 + ignored{malformed}
@@ -200,7 +239,7 @@ func (a *application) handleIngest(w http.ResponseWriter, r *http.Request) {
 			w.WriteHeader(http.StatusNoContent)
 			return
 		}
-		a.record(appID, policyVersion, report)
+		recordWithAttribution(report)
 		w.WriteHeader(http.StatusNoContent)
 		return
 	}
@@ -221,7 +260,7 @@ func (a *application) handleIngest(w http.ResponseWriter, r *http.Request) {
 			a.metrics.ignore("malformed")
 			continue
 		}
-		a.record(appID, policyVersion, *item.Body)
+		recordWithAttribution(*item.Body)
 	}
 	w.WriteHeader(http.StatusNoContent)
 }

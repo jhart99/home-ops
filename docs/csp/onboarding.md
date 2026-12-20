@@ -16,6 +16,30 @@ route schema and the Envoy Gateway v1.9.2 CRDs (evidence:
 `csp-discovery.json`). Do not add keys that are not shown here — the chart
 schemas set `additionalProperties: false`.
 
+## Fast path (shared collector via `csp-collector-apps` ConfigMap)
+
+Once `csp-collector` runs the image build supporting `APPS_CONFIG_PATH`, new
+internal apps no longer need their own per-app collector `HTTPRoute`,
+`BackendTrafficPolicy`, or `ReferenceGrant`:
+
+1. Add the app's hostname to
+   `kubernetes/apps/observability/csp-collector/app/configmap.yaml` (`apps.json`,
+   hot-reloaded every 5s):
+   ```json
+   "myapp.${SECRET_DOMAIN}": {
+     "app": "myapp",
+     "policy_version": "1"
+   }
+   ```
+2. Point the app's `ResponseHeaderModifier` at the shared collector URL:
+   - `Reporting-Endpoints: csp-endpoint="https://csp-collector.${SECRET_DOMAIN}/ingest"`
+   - `Content-Security-Policy-Report-Only: default-src 'none'; report-to csp-endpoint; report-uri https://csp-collector.${SECRET_DOMAIN}/ingest`
+
+Unlisted hostnames never create Prometheus labels — they always fall back to
+`default_app` (`envoy-baseline`). Explicit per-app `/__csp-collector` routes
+(steps 1–4 below) remain supported for apps that require same-origin reporting
+or external gateway access.
+
 ## Step 1 — App rule: inject Reporting-Endpoints + Report-Only CSP
 
 This is the app's normal serving rule. It does two things: **strip** any

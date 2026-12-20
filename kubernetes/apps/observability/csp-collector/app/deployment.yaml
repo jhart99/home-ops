@@ -28,9 +28,16 @@ spec:
           # digest reported by build-csp-collector on merge of the body-limit fix PR (issue #2316)
           image: ghcr.io/jhart99/csp-collector:0.1.0@sha256:1101498fe6c33976fd152c2f3dcd055f20edcdd583ec3a56fd3c1b7fbaf5cb31
           imagePullPolicy: IfNotPresent
+          env:
+            - name: APPS_CONFIG_PATH
+              value: /etc/csp-collector/apps.json
           ports:
             - name: http
               containerPort: 8080
+          volumeMounts:
+            - name: apps-config
+              mountPath: /etc/csp-collector
+              readOnly: true
           livenessProbe:
             httpGet:
               path: /healthz
@@ -56,3 +63,7 @@ spec:
             limits:
               cpu: 200m
               memory: 64Mi
+      volumes:
+        - name: apps-config
+          configMap:
+            name: csp-collector-apps

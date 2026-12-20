@@ -1,0 +1,17 @@
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: csp-collector-apps
+data:
+  apps.json: |
+    {
+      "default_app": "envoy-baseline",
+      "default_policy_version": "1",
+      "hosts": {
+        "freshrss.${SECRET_DOMAIN}": {
+          "app": "freshrss",
+          "policy_version": "3"
+        }
+      }
+    }

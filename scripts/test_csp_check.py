@@ -288,6 +288,98 @@ spec:
             findings2 = csp_check.check_version_bumps(root, "HEAD", state2)
             self.assertEqual(findings2, [])
 
+    def test_shared_collector_apps_config_validation_and_version_bump(self):
+        shared_fixture = {
+            "kubernetes/apps/observability/csp-collector/app/configmap.yaml": """---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: csp-collector-apps
+data:
+  apps.json: |
+    {
+      "default_app": "envoy-baseline",
+      "default_policy_version": "1",
+      "hosts": {
+        "demo.${SECRET_DOMAIN}": {
+          "app": "demo",
+          "policy_version": "1"
+        }
+      }
+    }
+""",
+            "kubernetes/apps/default/demo/app/helmrelease.yaml": """---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: demo
+spec:
+  values:
+    route:
+      app:
+        hostnames:
+          - "demo.${SECRET_DOMAIN}"
+        rules:
+          - filters:
+              - type: ResponseHeaderModifier
+                responseHeaderModifier:
+                  set:
+                    - name: Reporting-Endpoints
+                      value: 'csp-endpoint="https://csp-collector.${SECRET_DOMAIN}/ingest"'
+                    - name: Content-Security-Policy-Report-Only
+                      value: "default-src 'none'; report-to csp-endpoint; report-uri https://csp-collector.${SECRET_DOMAIN}/ingest"
+""",
+        }
+        # Clean fixture passes with zero findings (no per-app HTTPRoute/BTP needed!)
+        self.assertEqual(self.scan(shared_fixture), [])
+
+        # Missing host in apps.json triggers missing-apps-config-host ERROR
+        missing_host = dict(shared_fixture)
+        missing_host["kubernetes/apps/observability/csp-collector/app/configmap.yaml"] = """---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: csp-collector-apps
+data:
+  apps.json: |
+    {
+      "default_app": "envoy-baseline",
+      "default_policy_version": "1",
+      "hosts": {}
+    }
+"""
+        errors = {f.code for f in self.scan(missing_host) if f.severity == "ERROR"}
+        self.assertIn("missing-apps-config-host", errors)
+
+        # Diff-base version bump check for shared ConfigMap mode
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            make_files(root, shared_fixture)
+            subprocess.check_call(["git", "init", "-q"], cwd=root)
+            subprocess.check_call(["git", "config", "user.email", "test@example.com"], cwd=root)
+            subprocess.check_call(["git", "config", "user.name", "Test"], cwd=root)
+            subprocess.check_call(["git", "add", "."], cwd=root)
+            subprocess.check_call(["git", "commit", "--no-gpg-sign", "-q", "-m", "init"], cwd=root)
+
+            hr = root / "kubernetes/apps/default/demo/app/helmrelease.yaml"
+            hr.write_text(
+                hr.read_text(encoding="utf-8").replace("default-src 'none'", "default-src 'self'"),
+                encoding="utf-8",
+            )
+            state = csp_check.scan_repo_apps(root)
+            csp_check.validate_state(state)
+            findings = csp_check.check_version_bumps(root, "HEAD", state)
+            self.assertEqual([f.code for f in findings], ["missing-version-bump"])
+
+            cm = root / "kubernetes/apps/observability/csp-collector/app/configmap.yaml"
+            cm.write_text(
+                cm.read_text(encoding="utf-8").replace('"policy_version": "1"', '"policy_version": "2"'),
+                encoding="utf-8",
+            )
+            state2 = csp_check.scan_repo_apps(root)
+            csp_check.validate_state(state2)
+            self.assertEqual(csp_check.check_version_bumps(root, "HEAD", state2), [])
+
 
 if __name__ == "__main__":
     unittest.main()

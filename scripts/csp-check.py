@@ -157,13 +157,27 @@ class BackendTrafficPolicyInfo:
 
 
 @dataclass
+class AppsConfigInfo:
+    path: str
+    line: int
+    raw_json: str
+    parse_error: Optional[str] = None
+    default_app: Optional[str] = None
+    default_policy_version: Optional[str] = None
+    hosts: Dict[str, Tuple[str, str]] = field(default_factory=dict)
+
+
+@dataclass
 class ScanState:
     header_blocks: List[HeaderModifierBlock] = field(default_factory=list)
     collector_routes: List[CollectorRoute] = field(default_factory=list)
     btps: List[BackendTrafficPolicyInfo] = field(default_factory=list)
     reference_grant_namespaces: Set[str] = field(default_factory=set)
-    # Map (namespace, app_dir) -> hostnames declared in app manifests
+    apps_config: Optional[AppsConfigInfo] = None
+    # Map app_dir -> hostnames declared in app manifests
     app_dir_hostnames: Dict[str, Set[str]] = field(default_factory=dict)
+    # Map app_dir -> whether app reports to shared csp-collector ConfigMap allowlist
+    shared_collector_app_dirs: Set[str] = field(default_factory=set)
 
 
 def strip_yaml_comment(line: str) -> str:
@@ -519,6 +533,52 @@ def scan_yaml_document(
         if allows_collector:
             state.reference_grant_namespaces.update(from_namespaces)
 
+    # Identify csp-collector-apps ConfigMap containing apps.json allowlist.
+    if kind == "ConfigMap" and doc_name == "csp-collector-apps":
+        for idx, (lineno, raw) in enumerate(doc_lines):
+            stripped = raw.lstrip()
+            if stripped.startswith("apps.json:"):
+                key_indent = line_indent(raw)
+                body_lines: List[str] = []
+                for j in range(idx + 1, len(doc_lines)):
+                    _jln, jraw = doc_lines[j]
+                    if not jraw.strip():
+                        body_lines.append("")
+                        continue
+                    if line_indent(jraw) <= key_indent:
+                        break
+                    body_lines.append(jraw)
+                # Dedent common leading indentation of the YAML literal scalar.
+                non_empty = [l for l in body_lines if l.strip()]
+                min_ind = min((line_indent(l) for l in non_empty), default=0)
+                raw_json = "\n".join(l[min_ind:] if len(l) >= min_ind else "" for l in body_lines).strip()
+                cfg = AppsConfigInfo(path=rel_path, line=lineno, raw_json=raw_json)
+                try:
+                    data = json.loads(raw_json)
+                    if not isinstance(data, dict):
+                        cfg.parse_error = "apps.json top-level value must be a JSON object"
+                    else:
+                        if "default_app" in data:
+                            cfg.default_app = str(data["default_app"])
+                        if "default_policy_version" in data:
+                            cfg.default_policy_version = str(data["default_policy_version"])
+                        raw_hosts = data.get("hosts", {})
+                        if isinstance(raw_hosts, dict):
+                            for h, entry in raw_hosts.items():
+                                if isinstance(entry, dict):
+                                    cfg.hosts[str(h).strip().lower()] = (
+                                        str(entry.get("app", "")),
+                                        str(entry.get("policy_version", "")),
+                                    )
+                                else:
+                                    cfg.parse_error = f"hosts[{h!r}] must be an object"
+                        else:
+                            cfg.parse_error = "apps.json 'hosts' must be a JSON object"
+                except json.JSONDecodeError as exc:
+                    cfg.parse_error = f"invalid JSON in apps.json: {exc}"
+                state.apps_config = cfg
+                break
+
     # Identify BackendTrafficPolicies targeting HTTPRoutes.
     if kind == "BackendTrafficPolicy":
         first_line = doc_lines[0][0] if doc_lines else 1
@@ -834,6 +894,10 @@ def validate_state(state: ScanState) -> List[Finding]:
         uses_per_app_collector = any(
             url.startswith("/__csp-collector") for url in reporting_endpoints.values()
         )
+        uses_shared_collector = any(
+            "csp-collector." in url and url.endswith("/ingest")
+            for url in reporting_endpoints.values()
+        )
 
         for hdr_key, is_ro in ((CSP_HEADER_ENFORCE, False), (CSP_HEADER_RO, True)):
             if hdr_key in set_map:
@@ -847,10 +911,16 @@ def validate_state(state: ScanState) -> List[Finding]:
                 )
                 if ruri and ruri.startswith("/__csp-collector"):
                     uses_per_app_collector = True
+                if ruri and "csp-collector." in ruri and ruri.endswith("/ingest"):
+                    uses_shared_collector = True
+
+        is_onboarded_app = (uses_per_app_collector or uses_shared_collector) and not is_envoy_gateway
+        if uses_shared_collector and not is_envoy_gateway:
+            state.shared_collector_app_dirs.add(str(Path(mod.path).parent))
 
         # Promoted app missing Content-Security-Policy-Report-Only suppressor
         if CSP_HEADER_ENFORCE in set_map and CSP_HEADER_RO not in set_map and not is_envoy_gateway:
-            if uses_per_app_collector:
+            if is_onboarded_app:
                 findings.append(
                     Finding(
                         "ERROR",
@@ -893,6 +963,98 @@ def validate_state(state: ScanState) -> List[Finding]:
                         f"references /__csp-collector but no collector HTTPRoute found in namespace {mod.namespace!r} matching {sorted(app_hosts)}",
                     )
                 )
+
+        # If an app reports directly to the shared csp-collector URL, verify its host(s) are allowlisted in csp-collector-apps ConfigMap.
+        if uses_shared_collector and not is_envoy_gateway:
+            app_dir = str(Path(mod.path).parent)
+            app_hosts = {h.strip().lower() for h in state.app_dir_hostnames.get(app_dir, set())}
+            cfg = state.apps_config
+            if cfg is None:
+                findings.append(
+                    Finding(
+                        "ERROR",
+                        "missing-apps-config-host",
+                        mod.path,
+                        mod.line,
+                        "reports to shared csp-collector endpoint but no csp-collector-apps ConfigMap was found",
+                    )
+                )
+            elif app_hosts:
+                missing_hosts = sorted(h for h in app_hosts if h not in cfg.hosts)
+                if missing_hosts:
+                    findings.append(
+                        Finding(
+                            "ERROR",
+                            "missing-apps-config-host",
+                            mod.path,
+                            mod.line,
+                            f"reports to shared csp-collector endpoint but host(s) {missing_hosts} are missing from {cfg.path} (apps.json)",
+                        )
+                    )
+
+    # 1b. Validate csp-collector-apps ConfigMap if present.
+    if state.apps_config is not None:
+        cfg = state.apps_config
+        if cfg.parse_error:
+            findings.append(
+                Finding("ERROR", "invalid-apps-config", cfg.path, cfg.line, cfg.parse_error)
+            )
+        else:
+            if cfg.default_app and not APP_ID_RE.match(cfg.default_app):
+                findings.append(
+                    Finding(
+                        "ERROR",
+                        "invalid-apps-config",
+                        cfg.path,
+                        cfg.line,
+                        f"apps.json default_app {cfg.default_app!r} does not match {APP_ID_RE.pattern}",
+                    )
+                )
+            if cfg.default_app and (
+                not cfg.default_policy_version
+                or not cfg.default_policy_version.isdigit()
+                or int(cfg.default_policy_version) < 1
+            ):
+                findings.append(
+                    Finding(
+                        "ERROR",
+                        "invalid-apps-config",
+                        cfg.path,
+                        cfg.line,
+                        f"apps.json default_policy_version must be a positive integer (got {cfg.default_policy_version!r})",
+                    )
+                )
+            for host, (app_id, pv) in sorted(cfg.hosts.items()):
+                if not host or any(ch in host for ch in " /:\t\r\n"):
+                    findings.append(
+                        Finding(
+                            "ERROR",
+                            "invalid-apps-config",
+                            cfg.path,
+                            cfg.line,
+                            f"apps.json host key {host!r} must be a bare hostname (no scheme or port)",
+                        )
+                    )
+                if not APP_ID_RE.match(app_id):
+                    findings.append(
+                        Finding(
+                            "ERROR",
+                            "invalid-apps-config",
+                            cfg.path,
+                            cfg.line,
+                            f"apps.json host {host!r} has invalid app {app_id!r}",
+                        )
+                    )
+                if not pv.isdigit() or int(pv) < 1:
+                    findings.append(
+                        Finding(
+                            "ERROR",
+                            "invalid-apps-config",
+                            cfg.path,
+                            cfg.line,
+                            f"apps.json host {host!r} must have positive integer policy_version (got {pv!r})",
+                        )
+                    )
 
     # 2. Validate every collector HTTPRoute.
     for route in state.collector_routes:
@@ -1053,6 +1215,9 @@ def check_version_bumps(
         str(Path(r.path).parent): r for r in current_state.collector_routes
     }
     target_dirs: List[str] = list(cur_routes_by_dir.keys())
+    target_dirs.extend(sorted(current_state.shared_collector_app_dirs))
+    if current_state.apps_config is not None:
+        target_dirs.append(str(Path(current_state.apps_config.path).parent))
     if any(r.csp_app == "envoy-baseline" for r in current_state.collector_routes):
         target_dirs.append(fleet_policy_dir)
 
@@ -1098,6 +1263,34 @@ def check_version_bumps(
                         f"CSP policy in {policy_dir} changed vs {diff_base} but X-CSP-Policy-Version stayed at {new_v} (expected {old_v + 1})",
                     )
                 )
+
+    # Check version bumps for apps using the shared csp-collector-apps ConfigMap.
+    if current_state.apps_config is not None and base_state.apps_config is not None:
+        base_hosts = base_state.apps_config.hosts
+        cur_hosts = current_state.apps_config.hosts
+        for app_dir in sorted(current_state.shared_collector_app_dirs):
+            if app_dir in cur_routes_by_dir:
+                continue
+            if base_policies.get(app_dir) is None or base_policies.get(app_dir) == cur_policies.get(app_dir):
+                continue
+            for host in sorted(h.strip().lower() for h in current_state.app_dir_hostnames.get(app_dir, set())):
+                if host not in base_hosts or host not in cur_hosts:
+                    continue
+                try:
+                    old_v = int(base_hosts[host][1])
+                    new_v = int(cur_hosts[host][1])
+                except ValueError:
+                    continue
+                if new_v <= old_v:
+                    findings.append(
+                        Finding(
+                            "ERROR",
+                            "missing-version-bump",
+                            current_state.apps_config.path,
+                            current_state.apps_config.line,
+                            f"CSP policy in {app_dir} changed vs {diff_base} but apps.json policy_version for {host!r} stayed at {new_v} (expected {old_v + 1})",
+                        )
+                    )
     return findings
 
 
