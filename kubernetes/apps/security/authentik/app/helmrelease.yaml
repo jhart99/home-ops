@@ -96,8 +96,12 @@ spec:
                 - type: ResponseHeaderModifier
                   responseHeaderModifier:
                     set:
+                      - name: Reporting-Endpoints
+                        value: 'csp-endpoint="https://csp-collector.${SECRET_DOMAIN}/ingest"'
                       - name: Content-Security-Policy
-                        value: "default-src 'self' https://rnatr.com https://*.rnatr.com data:; script-src 'self' https://*.rnatr.com 'unsafe-inline' 'unsafe-eval'; img-src 'self' https://github.com https://cdn.jsdelivr.net https://raw.githubusercontent.com;"
+                        value: "default-src 'self' https://${SECRET_DOMAIN} https://*.${SECRET_DOMAIN} data:; script-src 'self' https://*.${SECRET_DOMAIN} 'unsafe-inline' 'unsafe-eval'; img-src 'self' https://github.com https://cdn.jsdelivr.net https://raw.githubusercontent.com; report-to csp-endpoint; report-uri https://csp-collector.${SECRET_DOMAIN}/ingest"
+                      - name: Content-Security-Policy-Report-Only
+                        value: "default-src 'none'; report-to csp-endpoint; report-uri https://csp-collector.${SECRET_DOMAIN}/ingest"
       metrics:
         enabled: true
         serviceMonitor:

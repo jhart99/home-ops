@@ -9,6 +9,10 @@ data:
       "default_app": "envoy-baseline",
       "default_policy_version": "1",
       "hosts": {
+        "auth.${SECRET_DOMAIN}": {
+          "app": "authentik",
+          "policy_version": "1"
+        },
         "freshrss.${SECRET_DOMAIN}": {
           "app": "freshrss",
           "policy_version": "4"
