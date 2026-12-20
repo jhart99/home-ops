@@ -37,6 +37,10 @@ data:
           "app": "hermes",
           "policy_version": "3"
         },
+        "home-assistant.${SECRET_DOMAIN}": {
+          "app": "home-assistant",
+          "policy_version": "1"
+        },
         "hubble.${SECRET_DOMAIN}": {
           "app": "hubble",
           "policy_version": "1"
