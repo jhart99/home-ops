@@ -53,6 +53,10 @@ data:
           "app": "kopia",
           "policy_version": "1"
         },
+        "open-webui.${SECRET_DOMAIN}": {
+          "app": "open-webui",
+          "policy_version": "1"
+        },
         "paperless.${SECRET_DOMAIN}": {
           "app": "paperless",
           "policy_version": "1"
