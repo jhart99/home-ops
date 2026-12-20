@@ -6,7 +6,7 @@ metadata:
   name: coder
 spec:
   hostnames:
-    - "coder.${SECRET_DOMAIN:example.com}"
+    - "coder.${SECRET_DOMAIN}"
   parentRefs:
     - name: envoy-internal
       namespace: network
@@ -15,3 +15,13 @@ spec:
     - backendRefs:
         - name: coder
           port: 80
+      filters:
+        - type: ResponseHeaderModifier
+          responseHeaderModifier:
+            remove:
+              - Content-Security-Policy
+            set:
+              - name: Reporting-Endpoints
+                value: 'csp-endpoint="https://csp-collector.${SECRET_DOMAIN}/ingest"'
+              - name: Content-Security-Policy-Report-Only
+                value: "default-src 'none'; report-to csp-endpoint; report-uri https://csp-collector.${SECRET_DOMAIN}/ingest"

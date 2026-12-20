@@ -17,6 +17,10 @@ data:
           "app": "authentik",
           "policy_version": "4"
         },
+        "coder.${SECRET_DOMAIN}": {
+          "app": "coder",
+          "policy_version": "1"
+        },
         "flux.${SECRET_DOMAIN}": {
           "app": "flux-operator",
           "policy_version": "1"
