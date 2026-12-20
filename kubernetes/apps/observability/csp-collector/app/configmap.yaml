@@ -24,6 +24,10 @@ data:
         "immich.${SECRET_DOMAIN}": {
           "app": "immich",
           "policy_version": "4"
+        },
+        "wireguard.${SECRET_DOMAIN}": {
+          "app": "wg-easy",
+          "policy_version": "1"
         }
       }
     }
