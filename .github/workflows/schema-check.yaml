@@ -11,6 +11,8 @@ on:
       - "scripts/check-cnp-truth.sh"
       - "scripts/csp-check.py"
       - "scripts/test_csp_check.py"
+      - "scripts/csp-triage.py"
+      - "scripts/test_csp_triage.py"
       - ".github/workflows/schema-check.yaml"
   pull_request:
     branches: ["main"]
@@ -20,6 +22,8 @@ on:
       - "scripts/check-cnp-truth.sh"
       - "scripts/csp-check.py"
       - "scripts/test_csp_check.py"
+      - "scripts/csp-triage.py"
+      - "scripts/test_csp_triage.py"
       - ".github/workflows/schema-check.yaml"
 
 concurrency:
@@ -45,8 +49,8 @@ jobs:
       - name: Check CNP comment/field truth
         run: sh scripts/check-cnp-truth.sh
 
-      - name: Run CSP Linter Unit Tests
-        run: python3 -m unittest scripts/test_csp_check.py
+      - name: Run CSP Tooling Unit Tests
+        run: python3 -m unittest scripts/test_csp_check.py scripts/test_csp_triage.py
 
       - name: Check CSP Policies & Collector Routes
         run: |

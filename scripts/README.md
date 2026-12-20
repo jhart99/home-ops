@@ -10,6 +10,7 @@ Utility scripts for cluster management and bootstrapping.
 | `cilium-netpol-audit.py` | Audits Cilium NetworkPolicies against live Prometheus & Hubble metrics (finds unaccounted `match=all` flows, coverage %, scrape targets) |
 | `cilium-endpoint-inspect.py` | Inspects a pod's Cilium Endpoint ID, Security Identity, and realized BPF policy rules/counters |
 | `csp-check.py` | Lints CSP headers, Envoy Gateway header modifiers, collector `HTTPRoute`s, `BackendTrafficPolicy` limits, `ReferenceGrant`s, and `X-CSP-Policy-Version` bumps (pure stdlib, runs in CI) |
+| `csp-triage.py` | Queries VictoriaLogs (via `--url`, auto `kubectl port-forward`, or `--from-file`) to rank `envoy-baseline` candidates, triage per-app CSP violations, and propose simplified promoted policies |
 | `lib/common.sh` | Shared shell functions for logging, environment checking, and dependency validation |
 
 ## Usage
@@ -101,6 +102,27 @@ Maps a Kubernetes Pod to its containers, probes, matching Kubernetes Services (`
 
 # Lookup a numeric Cilium Security Identity ID
 ./scripts/cilium-endpoint-inspect.py --identity 4567
+```
+
+### `csp-check.py` & `csp-triage.py`
+
+Offline linter and live VictoriaLogs triage CLI for the CSP discovery & enforcement pipeline (`docs/csp/`). Both use Python stdlib only.
+
+```bash
+# Lint CSP headers, collector routes, ConfigMap allowlist, and version bumps vs main
+./scripts/csp-check.py --diff-base origin/main
+
+# Offline inventory of all apps with CSP headers / collector registrations
+./scripts/csp-triage.py status
+
+# Rank non-onboarded internal apps violating the envoy-baseline policy (auto port-forwards VictoriaLogs)
+./scripts/csp-triage.py --window 7d fleet
+
+# Triage violations for an onboarded app and propose the next policy version
+./scripts/csp-triage.py --window 24h triage freshrss
+
+# Generate a simplified enforced + stricter Report-Only YAML snippet for promotion
+./scripts/csp-triage.py simplify freshrss
 ```
 
 ### `lib/common.sh`
