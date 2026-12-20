@@ -49,6 +49,10 @@ data:
           "app": "kopia",
           "policy_version": "1"
         },
+        "paperless.${SECRET_DOMAIN}": {
+          "app": "paperless",
+          "policy_version": "1"
+        },
         "rook.${SECRET_DOMAIN}": {
           "app": "rook-ceph",
           "policy_version": "1"

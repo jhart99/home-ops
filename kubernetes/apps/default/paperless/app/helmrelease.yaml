@@ -104,6 +104,16 @@ spec:
           - backendRefs:
               - identifier: app
                 port: *port
+            filters:
+              - type: ResponseHeaderModifier
+                responseHeaderModifier:
+                  remove:
+                    - Content-Security-Policy
+                  set:
+                    - name: Reporting-Endpoints
+                      value: 'csp-endpoint="https://csp-collector.${SECRET_DOMAIN}/ingest"'
+                    - name: Content-Security-Policy-Report-Only
+                      value: "default-src 'none'; report-to csp-endpoint; report-uri https://csp-collector.${SECRET_DOMAIN}/ingest"
     persistence:
       data:
         existingClaim: "{{ .Release.Name }}"
