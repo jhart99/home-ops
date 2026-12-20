@@ -84,6 +84,16 @@ spec:
           - backendRefs:
               - identifier: app
                 port: *appport
+            filters:
+              - type: ResponseHeaderModifier
+                responseHeaderModifier:
+                  remove:
+                    - Content-Security-Policy
+                  set:
+                    - name: Reporting-Endpoints
+                      value: 'csp-endpoint="https://csp-collector.${SECRET_DOMAIN}/ingest"'
+                    - name: Content-Security-Policy-Report-Only
+                      value: "default-src 'none'; report-to csp-endpoint; report-uri https://csp-collector.${SECRET_DOMAIN}/ingest"
       s3:
         annotations:
           gatus.home-operations.com/enabled: "false"

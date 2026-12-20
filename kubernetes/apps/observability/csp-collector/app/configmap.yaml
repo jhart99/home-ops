@@ -49,6 +49,10 @@ data:
           "app": "rook-ceph",
           "policy_version": "1"
         },
+        "rustfs.${SECRET_DOMAIN}": {
+          "app": "rustfs",
+          "policy_version": "1"
+        },
         "wireguard.${SECRET_DOMAIN}": {
           "app": "wg-easy",
           "policy_version": "3"
