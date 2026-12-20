@@ -21,6 +21,10 @@ data:
           "app": "freshrss",
           "policy_version": "4"
         },
+        "grafana.${SECRET_DOMAIN}": {
+          "app": "grafana",
+          "policy_version": "1"
+        },
         "hermes.${SECRET_DOMAIN}": {
           "app": "hermes",
           "policy_version": "3"
