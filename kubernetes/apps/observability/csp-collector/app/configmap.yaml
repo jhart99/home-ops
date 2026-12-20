@@ -45,6 +45,10 @@ data:
           "app": "immich",
           "policy_version": "4"
         },
+        "kopia.${SECRET_DOMAIN}": {
+          "app": "kopia",
+          "policy_version": "1"
+        },
         "rook.${SECRET_DOMAIN}": {
           "app": "rook-ceph",
           "policy_version": "1"
