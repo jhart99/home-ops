@@ -39,7 +39,7 @@ data:
         },
         "hermes.${SECRET_DOMAIN}": {
           "app": "hermes",
-          "policy_version": "4"
+          "policy_version": "5"
         },
         "home-assistant.${SECRET_DOMAIN}": {
           "app": "home-assistant",
