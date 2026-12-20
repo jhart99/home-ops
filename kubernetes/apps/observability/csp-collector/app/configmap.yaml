@@ -23,7 +23,7 @@ data:
         },
         "immich.${SECRET_DOMAIN}": {
           "app": "immich",
-          "policy_version": "3"
+          "policy_version": "4"
         }
       }
     }

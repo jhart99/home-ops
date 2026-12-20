@@ -157,10 +157,14 @@ spec:
                   set:
                     - name: Reporting-Endpoints
                       value: 'csp-endpoint="https://csp-collector.${SECRET_DOMAIN}/ingest"'
+                    # 'unsafe-inline' on script-src is required for SvelteKit's build-hashed
+                    # __sveltekit_* SSR hydration and theme bootstrap inline scripts (Envoy
+                    # cannot inject per-request CSP nonces); 'unsafe-eval' has been dropped in
+                    # favor of 'wasm-unsafe-eval'.
                     - name: Content-Security-Policy
-                      value: "default-src 'self' https://${SECRET_DOMAIN} https://*.${SECRET_DOMAIN} data:; img-src 'self' https://*.${SECRET_DOMAIN} data:; script-src 'self' https://*.${SECRET_DOMAIN} 'unsafe-inline' 'unsafe-eval'; style-src 'self' https://*.${SECRET_DOMAIN} 'unsafe-inline'; report-to csp-endpoint; report-uri https://csp-collector.${SECRET_DOMAIN}/ingest"
+                      value: "default-src 'self'; object-src 'none'; img-src 'self' data: blob:; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; connect-src 'self' wss://immich.${SECRET_DOMAIN}; worker-src 'self' blob:; report-to csp-endpoint; report-uri https://csp-collector.${SECRET_DOMAIN}/ingest"
                     - name: Content-Security-Policy-Report-Only
-                      value: "default-src 'none'; img-src 'self' data:; script-src 'self' 'wasm-unsafe-eval' 'report-sample'; style-src 'self' 'unsafe-inline'; font-src 'self'; manifest-src 'self'; media-src 'self'; connect-src 'self' wss://immich.${SECRET_DOMAIN}; report-to csp-endpoint; report-uri https://csp-collector.${SECRET_DOMAIN}/ingest"
+                      value: "default-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self' https://auth.${SECRET_DOMAIN}; img-src 'self' data: blob:; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; connect-src 'self' wss://immich.${SECRET_DOMAIN}; worker-src 'self' blob:; report-to csp-endpoint; report-uri https://csp-collector.${SECRET_DOMAIN}/ingest"
     persistence:
       config:
         existingClaim: "{{ .Release.Name }}"
