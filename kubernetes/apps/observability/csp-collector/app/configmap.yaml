@@ -45,6 +45,10 @@ data:
           "app": "immich",
           "policy_version": "4"
         },
+        "rook.${SECRET_DOMAIN}": {
+          "app": "rook-ceph",
+          "policy_version": "1"
+        },
         "wireguard.${SECRET_DOMAIN}": {
           "app": "wg-easy",
           "policy_version": "3"
