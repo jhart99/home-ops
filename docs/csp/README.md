@@ -163,12 +163,14 @@ Key mechanics to keep in mind:
 - **Dedicated collector hostname (`csp-collector.${SECRET_DOMAIN}`):** Envoy
   Gateway evaluates exact hostnames before wildcards (`*.${SECRET_DOMAIN}`), so
   a single wildcard `/__csp-collector` route cannot catch requests to apps that
-  have their own exact-hostname `HTTPRoute`. Non-onboarded internal apps
-  therefore report cross-origin to `https://csp-collector.${SECRET_DOMAIN}/ingest`
-  (browsers send both `application/reports+json` and `application/csp-report`
-  without CORS preflight). All fleet-baseline reports share
-  `X-CSP-App: envoy-baseline`, `X-CSP-Policy-Version: "1"` in Prometheus, while
-  VictoriaLogs `document_uri` identifies the exact app URL.
+  have their own exact-hostname `HTTPRoute`. Internal apps therefore report
+  cross-origin to `https://csp-collector.${SECRET_DOMAIN}/ingest`. Because
+  `application/reports+json` is not a CORS-safelisted `Content-Type`, Chromium
+  sends a CORS preflight `OPTIONS /ingest` before delivering batches;
+  `SecurityPolicy/csp-collector-cors` answers preflight at Envoy for
+  `https://${SECRET_DOMAIN}` and `https://*.${SECRET_DOMAIN}`. Unlisted hosts
+  share `X-CSP-App: envoy-baseline`, `X-CSP-Policy-Version: "1"` in Prometheus,
+  while VictoriaLogs `document_uri` identifies the exact app URL.
 - **No endpoint collision:** The fleet baseline uses endpoint name `fleet-csp`
   while onboarded apps use `csp-endpoint`, preventing fleet headers from ever
   routing into an onboarded app's `/__csp-collector` stream.

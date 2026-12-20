@@ -10,6 +10,7 @@ resources:
   - ./httproute.yaml
   - ./networkpolicies.yaml
   - ./referencegrant.yaml
+  - ./securitypolicy.yaml
   - ./service.yaml
   - ./servicemonitor.yaml
 configMapGenerator:
