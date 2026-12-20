@@ -380,6 +380,55 @@ data:
             csp_check.validate_state(state2)
             self.assertEqual(csp_check.check_version_bumps(root, "HEAD", state2), [])
 
+    def test_multi_route_helmrelease_only_requires_csp_route_host(self):
+        files = {
+            "kubernetes/apps/observability/csp-collector/app/configmap.yaml": """---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: csp-collector-apps
+data:
+  apps.json: |
+    {
+      "default_app": "envoy-baseline",
+      "default_policy_version": "1",
+      "hosts": {
+        "rustfs.${SECRET_DOMAIN}": {
+          "app": "rustfs",
+          "policy_version": "1"
+        }
+      }
+    }
+""",
+            "kubernetes/apps/rustfs/rustfs/app/helmrelease.yaml": """---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: rustfs
+spec:
+  values:
+    route:
+      app:
+        hostnames: ["rustfs.${SECRET_DOMAIN}"]
+        rules:
+          - filters:
+              - type: ResponseHeaderModifier
+                responseHeaderModifier:
+                  set:
+                    - name: Reporting-Endpoints
+                      value: 'csp-endpoint="https://csp-collector.${SECRET_DOMAIN}/ingest"'
+                    - name: Content-Security-Policy-Report-Only
+                      value: "default-src 'none'; report-to csp-endpoint; report-uri https://csp-collector.${SECRET_DOMAIN}/ingest"
+      s3:
+        hostnames: ["s3.${SECRET_DOMAIN}"]
+        rules:
+          - backendRefs:
+              - identifier: app
+                port: 9000
+""",
+        }
+        self.assertEqual(self.scan(files), [])
+
 
 if __name__ == "__main__":
     unittest.main()

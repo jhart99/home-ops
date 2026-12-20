@@ -130,6 +130,7 @@ class HeaderModifierBlock:
     line: int
     set_headers: List[HeaderEntry] = field(default_factory=list)
     remove_headers: List[Tuple[str, int]] = field(default_factory=list)
+    hostnames: List[str] = field(default_factory=list)
 
 
 @dataclass
@@ -413,6 +414,25 @@ def scan_yaml_document(
 
         base_ind = line_indent(cleaned)
         sub_lines = extract_indented_block(cleaned_lines, idx, base_ind)
+        # Walk upward to find the nearest enclosing route block's hostnames: key
+        # (prevents sibling non-CSP routes in multi-route HelmReleases, e.g. s3 API
+        # alongside a UI route, from being required in apps.json).
+        scoped_hostnames: List[str] = []
+        min_ind = base_ind
+        for back_idx in range(idx - 1, -1, -1):
+            _bln, bcleaned = cleaned_lines[back_idx]
+            if not bcleaned.strip():
+                continue
+            bind = line_indent(bcleaned)
+            if bind < min_ind:
+                min_ind = bind
+            if bind == min_ind and bcleaned.lstrip().startswith("hostnames:"):
+                rest = bcleaned.lstrip().split(":", 1)[1]
+                scoped_hostnames = [
+                    h for h, _hln in parse_string_list_block(cleaned_lines, back_idx, bind, rest)
+                ]
+                break
+
         mod = HeaderModifierBlock(
             path=rel_path,
             kind=kind,
@@ -420,6 +440,7 @@ def scan_yaml_document(
             namespace=namespace,
             block_kind=block_kind,
             line=lineno,
+            hostnames=scoped_hostnames or list(doc_hostnames),
         )
         for s_idx, (_sln, scleaned) in enumerate(sub_lines):
             s_stripped = scleaned.lstrip()
@@ -967,7 +988,8 @@ def validate_state(state: ScanState) -> List[Finding]:
         # If an app reports directly to the shared csp-collector URL, verify its host(s) are allowlisted in csp-collector-apps ConfigMap.
         if uses_shared_collector and not is_envoy_gateway:
             app_dir = str(Path(mod.path).parent)
-            app_hosts = {h.strip().lower() for h in state.app_dir_hostnames.get(app_dir, set())}
+            raw_hosts = mod.hostnames if mod.hostnames else state.app_dir_hostnames.get(app_dir, set())
+            app_hosts = {h.strip().lower() for h in raw_hosts}
             cfg = state.apps_config
             if cfg is None:
                 findings.append(
