@@ -61,6 +61,10 @@ data:
           "app": "paperless",
           "policy_version": "1"
         },
+        "pihole.${SECRET_DOMAIN}": {
+          "app": "pihole",
+          "policy_version": "1"
+        },
         "rook.${SECRET_DOMAIN}": {
           "app": "rook-ceph",
           "policy_version": "1"
