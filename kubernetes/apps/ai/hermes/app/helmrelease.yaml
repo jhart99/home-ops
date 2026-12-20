@@ -164,10 +164,13 @@ spec:
                   set:
                     - name: Reporting-Endpoints
                       value: 'csp-endpoint="https://csp-collector.${SECRET_DOMAIN}/ingest"'
+                    # Temporarily allow 'unsafe-inline' in enforced script-src while
+                    # Report-Only captures 'report-sample' to evaluate replacing it with
+                    # a static 'sha256-...' hash in v5.
                     - name: Content-Security-Policy
-                      value: "default-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self' https://auth.${SECRET_DOMAIN}; frame-ancestors 'self' https://*.${SECRET_DOMAIN}; img-src 'self' data: blob: https://logos.composio.dev; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://auth.${SECRET_DOMAIN} https://nousresearch.github.io wss://hermes.${SECRET_DOMAIN}; worker-src 'self' blob:; report-to csp-endpoint; report-uri https://csp-collector.${SECRET_DOMAIN}/ingest"
+                      value: "default-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self' https://auth.${SECRET_DOMAIN}; frame-ancestors 'self' https://*.${SECRET_DOMAIN}; img-src 'self' data: blob: https://logos.composio.dev; font-src 'self' data:; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://auth.${SECRET_DOMAIN} https://nousresearch.github.io wss://hermes.${SECRET_DOMAIN}; worker-src 'self' blob:; report-to csp-endpoint; report-uri https://csp-collector.${SECRET_DOMAIN}/ingest"
                     - name: Content-Security-Policy-Report-Only
-                      value: "default-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self' https://auth.${SECRET_DOMAIN}; img-src 'self' data: blob: https://logos.composio.dev; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://auth.${SECRET_DOMAIN} https://nousresearch.github.io wss://hermes.${SECRET_DOMAIN}; worker-src 'self' blob:; report-to csp-endpoint; report-uri https://csp-collector.${SECRET_DOMAIN}/ingest"
+                      value: "default-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self' https://auth.${SECRET_DOMAIN}; img-src 'self' data: blob: https://logos.composio.dev; font-src 'self' data:; script-src 'self' 'wasm-unsafe-eval' 'report-sample'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://auth.${SECRET_DOMAIN} https://nousresearch.github.io wss://hermes.${SECRET_DOMAIN}; worker-src 'self' blob:; report-to csp-endpoint; report-uri https://csp-collector.${SECRET_DOMAIN}/ingest"
 
     persistence:
       data:
