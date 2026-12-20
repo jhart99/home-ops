@@ -112,7 +112,7 @@ spec:
                     - name: Reporting-Endpoints
                       value: 'csp-endpoint="https://csp-collector.${SECRET_DOMAIN}/ingest"'
                     - name: Content-Security-Policy-Report-Only
-                      value: "default-src 'none'; report-to csp-endpoint; report-uri https://csp-collector.${SECRET_DOMAIN}/ingest"
+                      value: "default-src 'none'; img-src 'self' data:; script-src 'self' 'report-sample'; style-src 'self'; font-src 'self'; manifest-src 'self'; connect-src 'self'; report-to csp-endpoint; report-uri https://csp-collector.${SECRET_DOMAIN}/ingest"
     persistence:
       config:
         existingClaim: "{{ .Release.Name }}"
