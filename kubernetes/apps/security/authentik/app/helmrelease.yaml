@@ -97,10 +97,13 @@ spec:
                 set:
                   - name: Reporting-Endpoints
                     value: 'csp-endpoint="https://csp-collector.${SECRET_DOMAIN}/ingest"'
+                  # sha256-V2vW61yz7zrnxeCcQhB5WCgEeo7h3g95LsJL8daK3Sw= covers Authentik's static
+                  # inline <script data-id="theme-script"> pre-paint dark/light bootstrap,
+                  # allowing both 'unsafe-inline' and 'unsafe-eval' to be dropped from script-src.
                   - name: Content-Security-Policy
-                    value: "default-src 'self' https://${SECRET_DOMAIN} https://*.${SECRET_DOMAIN} data:; img-src 'self' data: https://github.com https://cdn.jsdelivr.net https://raw.githubusercontent.com; script-src 'self' https://*.${SECRET_DOMAIN} 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://${SECRET_DOMAIN} https://*.${SECRET_DOMAIN} wss://auth.${SECRET_DOMAIN}; report-to csp-endpoint; report-uri https://csp-collector.${SECRET_DOMAIN}/ingest"
+                    value: "default-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; img-src 'self' data: https://cdn.jsdelivr.net https://github.com https://raw.githubusercontent.com; script-src 'self' 'sha256-V2vW61yz7zrnxeCcQhB5WCgEeo7h3g95LsJL8daK3Sw='; style-src 'self' 'unsafe-inline'; connect-src 'self' wss://auth.${SECRET_DOMAIN}; report-to csp-endpoint; report-uri https://csp-collector.${SECRET_DOMAIN}/ingest"
                   - name: Content-Security-Policy-Report-Only
-                    value: "default-src 'none'; img-src 'self' data: https://cdn.jsdelivr.net https://github.com https://raw.githubusercontent.com; script-src 'self' 'report-sample'; style-src 'self' 'unsafe-inline'; font-src 'self'; connect-src 'self' wss://auth.${SECRET_DOMAIN}; report-to csp-endpoint; report-uri https://csp-collector.${SECRET_DOMAIN}/ingest"
+                    value: "default-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self' https://${SECRET_DOMAIN} https://*.${SECRET_DOMAIN}; img-src 'self' data: https://cdn.jsdelivr.net https://github.com https://raw.githubusercontent.com; script-src 'self' 'sha256-V2vW61yz7zrnxeCcQhB5WCgEeo7h3g95LsJL8daK3Sw='; style-src 'self' 'unsafe-inline'; connect-src 'self' wss://auth.${SECRET_DOMAIN}; report-to csp-endpoint; report-uri https://csp-collector.${SECRET_DOMAIN}/ingest"
       metrics:
         enabled: true
         serviceMonitor:
