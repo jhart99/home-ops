@@ -12,6 +12,10 @@ data:
         "freshrss.${SECRET_DOMAIN}": {
           "app": "freshrss",
           "policy_version": "4"
+        },
+        "immich.${SECRET_DOMAIN}": {
+          "app": "immich",
+          "policy_version": "1"
         }
       }
     }
