@@ -100,7 +100,7 @@ spec:
                   - name: Content-Security-Policy
                     value: "default-src 'self' https://${SECRET_DOMAIN} https://*.${SECRET_DOMAIN} data:; img-src 'self' data: https://github.com https://cdn.jsdelivr.net https://raw.githubusercontent.com; script-src 'self' https://*.${SECRET_DOMAIN} 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://${SECRET_DOMAIN} https://*.${SECRET_DOMAIN} wss://auth.${SECRET_DOMAIN}; report-to csp-endpoint; report-uri https://csp-collector.${SECRET_DOMAIN}/ingest"
                   - name: Content-Security-Policy-Report-Only
-                    value: "default-src 'none'; img-src 'self' data: https://cdn.jsdelivr.net https://github.com https://raw.githubusercontent.com; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' wss://auth.${SECRET_DOMAIN}; report-to csp-endpoint; report-uri https://csp-collector.${SECRET_DOMAIN}/ingest"
+                    value: "default-src 'none'; img-src 'self' data: https://cdn.jsdelivr.net https://github.com https://raw.githubusercontent.com; script-src 'self' 'report-sample'; style-src 'self' 'unsafe-inline'; font-src 'self'; connect-src 'self' wss://auth.${SECRET_DOMAIN}; report-to csp-endpoint; report-uri https://csp-collector.${SECRET_DOMAIN}/ingest"
       metrics:
         enabled: true
         serviceMonitor:
