@@ -121,4 +121,4 @@ spec:
               - name: Reporting-Endpoints
                 value: 'csp-endpoint="https://csp-collector.${SECRET_DOMAIN}/ingest"'
               - name: Content-Security-Policy-Report-Only
-                value: "default-src 'none'; report-to csp-endpoint; report-uri https://csp-collector.${SECRET_DOMAIN}/ingest"
+                value: "default-src 'none'; script-src 'self' 'report-sample'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://cdn.jsdelivr.net; font-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; report-to csp-endpoint; report-uri https://csp-collector.${SECRET_DOMAIN}/ingest"

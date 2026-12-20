@@ -27,7 +27,7 @@ data:
         },
         "forgejo.${SECRET_DOMAIN}": {
           "app": "forgejo",
-          "policy_version": "1"
+          "policy_version": "2"
         },
         "freshrss.${SECRET_DOMAIN}": {
           "app": "freshrss",
