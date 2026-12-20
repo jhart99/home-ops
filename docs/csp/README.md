@@ -14,21 +14,26 @@ This document set covers spec sections 2.1, 2.2, 2.4, 2.5, 3 and 4
 ```
 browser
   -> Envoy Gateway edge
-       [onboarded app route]
-         - set Reporting-Endpoints (csp-endpoint="/__csp-collector") + CSP / Report-Only
+       [onboarded app route (shared collector pattern — default)]
+         - set Reporting-Endpoints (csp-endpoint="https://csp-collector.<domain>/ingest")
+           + Content-Security-Policy-Report-Only (and Content-Security-Policy once promoted)
          - strip any backend CSP header not overwritten by set
-         - per-app collector route (/__csp-collector) sets X-CSP-App=<app> +
-           X-CSP-Policy-Version=<N>, rewrites to /ingest, rate-limits + caps body at 256 KiB
        [non-onboarded internal app]
          - ClientTrafficPolicy addIfAbsent adds Reporting-Endpoints
            (fleet-csp="https://csp-collector.<domain>/ingest") + baseline CSP-Report-Only
-         - shared collector route (https://csp-collector.<domain>/ingest) sets
-           X-CSP-App=envoy-baseline + X-CSP-Policy-Version="1", rate-limits + caps body at 256 KiB
+       [shared collector route: https://csp-collector.<domain>/ingest (envoy-internal)]
+         - SecurityPolicy/csp-collector-cors answers Chromium OPTIONS preflights at the edge
+         - BackendTrafficPolicy enforces 256 KiB requestBuffer cap + 120 req/min rate limit
+         - stamps default X-CSP-App=envoy-baseline + X-CSP-Policy-Version="1"
+       [optional legacy per-app route (/__csp-collector)]
+         - same-origin URLRewrite -> /ingest with explicit X-CSP-App + X-CSP-Policy-Version
   -> app backend (normal traffic)  |  csp-collector (observability:8080)
+       - resolves document_uri / Origin host against hot-reloaded csp-collector-apps
+         ConfigMap (unlisted hosts fall back to envoy-baseline; zero cardinality risk)
   -> Prometheus (counters)  +  VictoriaLogs (structured report records)
-  -> Grafana dashboard ($app / $policy_version variables)
+  -> Grafana dashboard ($app / $policy_version)  +  scripts/csp-triage.py
   -> MCP remediation agent (see remediation-runbook.md)
-  -> GitHub PR (human review, never auto-merge)
+  -> GitHub PR (gated by scripts/csp-check.py CI check; human review, never auto-merge)
   -> FluxCD reconciles the cluster
 ```
 
@@ -37,16 +42,15 @@ browser
 | Component | Location | Notes |
 |---|---|---|
 | App rule (edge headers) | The app's chart `route` values (app-template 5.3.0+) or its raw `httproute.yaml` for raw-routed apps | `ResponseHeaderModifier` filter: `set` `Reporting-Endpoints` + `Content-Security-Policy-Report-Only` (and `Content-Security-Policy` once promoted); `remove` only headers not overwritten by `set` (spec §2.1) |
-| Collector HTTPRoute (per app) | One raw `HTTPRoute` in the app's namespace | Same hostname as the app, `PathPrefix /__csp-collector`, `URLRewrite` -> `/ingest`, `RequestHeaderModifier` sets `X-CSP-App` / `X-CSP-Policy-Version`, `backendRefs` -> `csp-collector.observability:8080` |
-| Fleet baseline collector HTTPRoute + BTP | `kubernetes/apps/observability/csp-collector/app/{httproute,backendtrafficpolicy}.yaml` | Dedicated `csp-collector.${SECRET_DOMAIN}` on `envoy-internal` (`Exact /ingest`), sets `X-CSP-App: envoy-baseline` + `X-CSP-Policy-Version: "1"`, 256 KiB body cap + 120 req/min per-client rate limit; same namespace as Service so no ReferenceGrant needed |
-| Hostname allowlist ConfigMap | `kubernetes/apps/observability/csp-collector/app/configmap.yaml` (`csp-collector-apps`) | Mounted read-only at `/etc/csp-collector/apps.json` (`APPS_CONFIG_PATH`), hot-reloaded every 5s; maps allowlisted hostnames to `{app, policy_version}` so apps reporting directly to `https://csp-collector.${SECRET_DOMAIN}/ingest` need no per-app collector `HTTPRoute`/`BackendTrafficPolicy`/`ReferenceGrant` |
-| BackendTrafficPolicy (per app) | App namespace, targets the collector HTTPRoute | `requestBuffer.limit 262144` (413 oversized bodies) + `rateLimit.local` per-client bucket (120 requests/Minute) |
-| ReferenceGrant | `observability` namespace (shared, one entry per app namespace) | `gateway.networking.k8s.io/v1beta1`; required or the cross-namespace backendRef is rejected with `RefNotPermitted` |
-| csp-collector | `observability` namespace (shared) | Stateless report collector; `automountServiceAccountToken: false`, read-only root filesystem, strict resource limits, enforces its own 256 KiB body cap |
+| Shared collector HTTPRoute + BTP + CORS | `kubernetes/apps/observability/csp-collector/app/{httproute,backendtrafficpolicy,securitypolicy}.yaml` | Dedicated `csp-collector.${SECRET_DOMAIN}` on `envoy-internal` (`Exact /ingest`), sets default `X-CSP-App: envoy-baseline` + `X-CSP-Policy-Version: "1"`, 256 KiB body cap, 120 req/min per-client rate limit, and Envoy CORS `SecurityPolicy` (`csp-collector-cors`) for cross-origin `OPTIONS` preflights; same namespace as Service so no ReferenceGrant needed |
+| Hostname allowlist ConfigMap | `kubernetes/apps/observability/csp-collector/app/configmap.yaml` (`csp-collector-apps`) | Mounted read-only at `/etc/csp-collector/apps.json` (`APPS_CONFIG_PATH`), hot-reloaded every 5s; maps allowlisted hostnames to `{app, policy_version}` (currently `freshrss`, `immich`, `hermes`, `authentik`) so apps need no per-app collector `HTTPRoute`/`BackendTrafficPolicy`/`ReferenceGrant` |
+| Per-app collector HTTPRoute + BTP + ReferenceGrant *(optional / legacy)* | App namespace + `observability/csp-collector/app/referencegrant.yaml` | Only needed for apps requiring same-origin `/__csp-collector` reporting or public `envoy-external` collection |
+| csp-collector | `observability` namespace (shared) | Stateless stdlib-only Go report collector; `automountServiceAccountToken: false`, read-only root filesystem, strict resource limits, enforces its own 256 KiB body cap |
 | ServiceMonitor | `observability` | Scrapes csp-collector `/metrics` every **30s** |
 | Prometheus | `observability` | Stores the counter contract below |
 | VictoriaLogs | `observability` (`victoria-logs-server.observability.svc.cluster.local:9428`) | **Direct push** from csp-collector via `/insert/jsonline` (no fluent-bit hop: avoids the fluent-bit `app`-label rename collision and yields deterministic fields) |
 | Grafana dashboard | `observability` (GrafanaDashboard CR + configMapGenerator) | Variables `$app` and `$policy_version`; datasources: Prometheus + VictoriaLogs (plugin/datasource type `victoriametrics-logs-datasource`) |
+| CI linter + Triage CLI | `scripts/csp-check.py`, `scripts/csp-triage.py` (`.github/workflows/schema-check.yaml`) | Pure-stdlib linter (syntax, allowlist, Report-Only suppressor, `--diff-base` version bumps) and live VictoriaLogs triage/simplification CLI |
 
 ## Collector HTTP contract (spec §2.2)
 
@@ -60,11 +64,19 @@ browser
   requests/Minute) and the collector's bounded queue.
 - Malformed report -> `204` + `csp_reports_ignored_total{reason="malformed"}`.
 - `GET /metrics`, `GET /healthz`, `GET /readyz` -> `200`.
-- Trusted edge-injected headers (collector route `set` = overwrite): `X-CSP-App`,
-  `X-CSP-Policy-Version`.
+- Attribution priority:
+  1. Explicit non-default edge-injected `X-CSP-App` / `X-CSP-Policy-Version`
+     (per-app collector route; invalid non-empty `X-CSP-App` always fails closed).
+  2. When arriving on the shared route (`X-CSP-App` absent or equal to
+     `default_app`), `document_uri` host (fallback `Origin` / `Referer` host) is
+     matched against the hot-reloaded `APPS_CONFIG_PATH` allowlist
+     (`/etc/csp-collector/apps.json`).
+  3. Unlisted hosts fall back to `default_app` (`envoy-baseline`) /
+     `default_policy_version` (`"1"`), bounding Prometheus cardinality.
 - `script_sample` = report body `sample` (CSP3 `report-sample`), truncated to 256 chars.
-- Report-Only baseline v1: `default-src 'none'; report-to csp-endpoint; report-uri /__csp-collector`
-  plus response header `Reporting-Endpoints: csp-endpoint="/__csp-collector"`.
+- Report-Only baseline v1 (shared collector):
+  `default-src 'none'; report-to csp-endpoint; report-uri https://csp-collector.${SECRET_DOMAIN}/ingest`
+  plus `Reporting-Endpoints: csp-endpoint="https://csp-collector.${SECRET_DOMAIN}/ingest"`.
 
 ## Telemetry contract (spec §2.4)
 
@@ -112,26 +124,28 @@ to `victoria-logs-server.observability.svc.cluster.local:9428`.
 
 ## Per-app edge pattern (spec §2.1)
 
-Every onlined app gets **two** objects (see [onboarding.md](onboarding.md) for
-full YAML):
+### Primary pattern — shared collector + ConfigMap allowlist
 
-1. **App rule** (in the app's chart route values, or its raw `httproute.yaml`
-   for raw-routed apps): a `ResponseHeaderModifier` filter with
-   `remove [Content-Security-Policy, Content-Security-Policy-Report-Only, Reporting-Endpoints]`
-   and `set [Reporting-Endpoints: 'csp-endpoint="/__csp-collector"',
-   Content-Security-Policy-Report-Only: '<policy>; report-to csp-endpoint; report-uri /__csp-collector']`.
-   Version-1 baseline policy: `default-src 'none'`.
-2. **Collector route**: a **separate raw HTTPRoute per app** (same hostname,
-   `rules[0].matches` path `PathPrefix /__csp-collector`, filters:
-   `URLRewrite` `ReplaceFullPath` -> `/ingest` **and** `RequestHeaderModifier`
-   `set` `X-CSP-App: <app-id>` + `X-CSP-Policy-Version: "<int>"`,
-   `backendRefs [{name: csp-collector, namespace: observability, port: 8080}]`).
-   Needs a `gateway.networking.k8s.io/v1beta1` ReferenceGrant in `observability`
-   allowing HTTPRoutes to reference the `csp-collector` Service. A
-   BackendTrafficPolicy targets **this route**: `spec.requestBuffer.limit 262144`
-   (413s oversized bodies) + `rateLimit.local` rules
-   (`clientSelectors sourceCIDR type Distinct` = per-client bucket;
-   limit 120 requests/Minute).
+Every onboarded app needs only **two** edits (see [onboarding.md](onboarding.md)):
+
+1. **Allowlist entry** in `kubernetes/apps/observability/csp-collector/app/configmap.yaml`
+   (`apps.json`, hot-reloaded every 5s): map each app hostname to
+   `{"app": "<app-id>", "policy_version": "<int>"}`.
+2. **App rule** (in the app's chart route values, or raw `httproute.yaml`):
+   a `ResponseHeaderModifier` setting
+   `Reporting-Endpoints: 'csp-endpoint="https://csp-collector.${SECRET_DOMAIN}/ingest"'`
+   and `Content-Security-Policy-Report-Only: "<policy>; report-to csp-endpoint; report-uri https://csp-collector.${SECRET_DOMAIN}/ingest"`
+   (plus `Content-Security-Policy` when keeping an existing enforced policy or
+   after promotion; `remove: [Content-Security-Policy]` only during pure
+   Report-Only discovery on apps without an enforced header).
+
+### Optional legacy pattern — per-app `/__csp-collector` route
+
+For apps that require same-origin reporting or public `envoy-external`
+collection, a separate raw `HTTPRoute` (`PathPrefix /__csp-collector` ->
+`URLRewrite /ingest`, `RequestHeaderModifier` setting `X-CSP-App` +
+`X-CSP-Policy-Version`) + `BackendTrafficPolicy` + `ReferenceGrant` remains
+fully supported (see [onboarding.md](onboarding.md) Steps 1–4).
 
 ### Deviation rationale (read this first)
 
@@ -204,10 +218,12 @@ Key mechanics to keep in mind:
 
 - **No auto-merge on policy PRs.** Human review prevents allowlisting
   compromised trackers/telemetry.
-- **Every CSP change increments `X-CSP-Policy-Version`** — isolates
-  post-change telemetry from stale browser sessions still holding the old policy.
-- **`'unsafe-inline'` on `script-src` is an exception requiring explicit PR
-  justification** (prefer hashes/nonces; `style-src` may stay pragmatic).
+- **Every CSP change increments `policy_version`** (in `csp-collector-apps`
+  ConfigMap or legacy collector `HTTPRoute`) — enforced automatically in CI by
+  `scripts/csp-check.py --diff-base` (`.github/workflows/schema-check.yaml`).
+- **`'unsafe-inline'` and `'unsafe-eval'` on `script-src` require explicit PR
+  justification** (prefer hashes/nonces; use `'wasm-unsafe-eval'` rather than
+  `'unsafe-eval'` when only WebAssembly is needed; `style-src` may stay pragmatic).
 - Collector runs with **no Kubernetes API access**
   (`automountServiceAccountToken: false`), **read-only root filesystem**,
   **strict resource limits**, **edge rate limiting + 256 KiB body cap**

@@ -16,13 +16,13 @@ route schema and the Envoy Gateway v1.9.2 CRDs (evidence:
 `csp-discovery.json`). Do not add keys that are not shown here — the chart
 schemas set `additionalProperties: false`.
 
-## Fast path (shared collector via `csp-collector-apps` ConfigMap)
+## Default path — shared collector via `csp-collector-apps` ConfigMap
 
-Once `csp-collector` runs the image build supporting `APPS_CONFIG_PATH`, new
-internal apps no longer need their own per-app collector `HTTPRoute`,
-`BackendTrafficPolicy`, or `ReferenceGrant`:
+This is the standard onboarding flow (used by `freshrss`, `immich`, `hermes`,
+and `authentik`). New internal apps do **not** need their own per-app collector
+`HTTPRoute`, `BackendTrafficPolicy`, or `ReferenceGrant`:
 
-1. Add the app's hostname to
+1. Add the app's hostname(s) to
    `kubernetes/apps/observability/csp-collector/app/configmap.yaml` (`apps.json`,
    hot-reloaded every 5s):
    ```json
@@ -31,14 +31,25 @@ internal apps no longer need their own per-app collector `HTTPRoute`,
      "policy_version": "1"
    }
    ```
-2. Point the app's `ResponseHeaderModifier` at the shared collector URL:
-   - `Reporting-Endpoints: csp-endpoint="https://csp-collector.${SECRET_DOMAIN}/ingest"`
-   - `Content-Security-Policy-Report-Only: default-src 'none'; report-to csp-endpoint; report-uri https://csp-collector.${SECRET_DOMAIN}/ingest`
+2. Add `ResponseHeaderModifier` on the app's route pointing at the shared
+   collector URL:
+   - **New app (no existing CSP):** set `remove: [Content-Security-Policy]` and
+     `set`:
+     - `Reporting-Endpoints: 'csp-endpoint="https://csp-collector.${SECRET_DOMAIN}/ingest"'`
+     - `Content-Security-Policy-Report-Only: "default-src 'none'; report-to csp-endpoint; report-uri https://csp-collector.${SECRET_DOMAIN}/ingest"`
+   - **App with an existing enforced CSP** (e.g. `immich`, `hermes`, `authentik`):
+     keep the existing enforced `Content-Security-Policy` in `set` (with
+     `report-to csp-endpoint; report-uri https://csp-collector.${SECRET_DOMAIN}/ingest`
+     appended) alongside `Content-Security-Policy-Report-Only: "default-src 'none'; ..."`
+     so discovery runs with zero breakage and zero security regression (no
+     `remove:` block needed).
+3. Run `./scripts/csp-check.py --diff-base origin/main` to verify syntax,
+   allowlist registration, and version bumps.
 
 Unlisted hostnames never create Prometheus labels — they always fall back to
 `default_app` (`envoy-baseline`). Explicit per-app `/__csp-collector` routes
 (steps 1–4 below) remain supported for apps that require same-origin reporting
-or external gateway access.
+or public `envoy-external` collection.
 
 ## Step 1 — App rule: inject Reporting-Endpoints + Report-Only CSP
 
@@ -258,15 +269,17 @@ Notes:
 
 ## Version discipline
 
-- `X-CSP-Policy-Version` is an integer, starts at **1** on onboarding, and is
-  set in **two** places that must always match: the collector route's
-  `RequestHeaderModifier set X-CSP-Policy-Version` value and the policy the
-  app rule injects (versions are read back from the route, not from memory).
-- **Every** CSP policy change increments it by exactly 1. This isolates
-  post-change telemetry from stale browser sessions still holding the old
-  policy — queries must filter on both `app` and `policy_version`.
-- Both the app rule's `Content-Security-Policy-Report-Only` value and the
-  collector route header change in the **same PR** as the version bump.
+- `policy_version` is a positive integer starting at **1** on onboarding. Its
+  authoritative source is `kubernetes/apps/observability/csp-collector/app/configmap.yaml`
+  (`apps.json`, hot-reloaded every 5s) — or `RequestHeaderModifier set X-CSP-Policy-Version`
+  for apps using a legacy per-app collector `HTTPRoute`.
+- **Every** CSP policy change increments it by exactly 1 in the same commit/PR
+  (enforced in CI by `scripts/csp-check.py --diff-base`). This isolates
+  post-change telemetry from stale browser sessions still holding the old policy.
+- Because `apps.json` hot-reloads in ~5s while app `HelmRelease`s and open
+  browser tabs take slightly longer to refresh, filter VictoriaLogs by both
+  `policy_version` and `original_policy` if inspecting reports immediately after
+  a rollout.
 
 ## Promotion checklist (lifecycle end-game)
 
@@ -279,11 +292,11 @@ Notes:
       version for the agreed soak window).
 - [ ] Final PR promotes to **enforced** `Content-Security-Policy`:
       - Add `Content-Security-Policy` to the app rule's `set` list (keeping the
-        `report-to csp-endpoint; report-uri /__csp-collector` tail so violations
-        keep reporting under `disposition="Enforce"`). At promotion time, you
-        may also simplify repeated `'self'` directives into
-        `default-src 'self'; object-src 'none'` (e.g. `freshrss` v3:
-        `default-src 'self'; object-src 'none'; img-src https: data:; report-to csp-endpoint; report-uri /__csp-collector`).
+        `report-to csp-endpoint; report-uri https://csp-collector.${SECRET_DOMAIN}/ingest`
+        tail so violations keep reporting under `disposition="Enforce"`). At
+        promotion time, simplify repeated `'self'` directives into
+        `default-src 'self'; object-src 'none'` (`./scripts/csp-triage.py simplify <app>`
+        generates this snippet automatically).
       - **Retain a matching or stricter `Content-Security-Policy-Report-Only`
         header in `set`** alongside `Content-Security-Policy` (e.g. testing
         `base-uri 'self'; form-action 'self'` — note: do **not** put
@@ -292,11 +305,11 @@ Notes:
         gateway `addIfAbsent` fleet baseline so the promoted app does not emit
         `envoy-baseline` noise, and lets you drop `remove:` completely since
         all three headers are overwritten by `set`.
-      - **Bump `X-CSP-Policy-Version`** by 1 in the collector `HTTPRoute`.
+      - **Bump `policy_version`** by 1 in `configmap.yaml` (or collector `HTTPRoute`).
 - [ ] Human review + merge; Flux reconciles; confirm enforced header in the
       browser and that violations still report.
 
-### Promoted example (`freshrss` v3)
+### Promoted example (`freshrss` v4)
 
 ```yaml
             filters:
@@ -304,11 +317,11 @@ Notes:
                 responseHeaderModifier:
                   set:
                     - name: Reporting-Endpoints
-                      value: 'csp-endpoint="/__csp-collector"'
+                      value: 'csp-endpoint="https://csp-collector.${SECRET_DOMAIN}/ingest"'
                     - name: Content-Security-Policy
-                      value: "default-src 'self'; object-src 'none'; img-src https: data:; report-to csp-endpoint; report-uri /__csp-collector"
+                      value: "default-src 'self'; object-src 'none'; img-src https: data:; report-to csp-endpoint; report-uri https://csp-collector.${SECRET_DOMAIN}/ingest"
                     - name: Content-Security-Policy-Report-Only
-                      value: "default-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; img-src https: data:; report-to csp-endpoint; report-uri /__csp-collector"
+                      value: "default-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; img-src https: data:; report-to csp-endpoint; report-uri https://csp-collector.${SECRET_DOMAIN}/ingest"
 ```
 
 ## Troubleshooting: breakage -> directive
@@ -320,8 +333,10 @@ Notes:
 | OIDC / login redirect loop | `connect-src` + `form-action` + the IdP origins (`form-action` never falls back to `default-src`) |
 | Terminal / app renders unstyled | `style-src` (may stay pragmatic — see guardrails) |
 | `EvalError` / "unsafe-eval" console errors | `script-src 'unsafe-eval'` — exception, requires explicit PR justification |
+| WebAssembly compilation blocked (`wasm-eval`) | `script-src 'wasm-unsafe-eval'` — preferred over `'unsafe-eval'` (allows Wasm without JS `eval()`, e.g. Immich) |
 | Pasted / dropped images broken | `img-src blob:` / `data:` |
 | Background or service worker dead | `worker-src blob:` |
+| Cross-origin Reporting API `OPTIONS /ingest` 405 | Check `SecurityPolicy/csp-collector-cors` in `observability` (answers preflight for `*.${SECRET_DOMAIN}`) |
 
 Four directive / routing quirks to remember:
 

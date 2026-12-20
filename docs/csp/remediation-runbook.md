@@ -18,6 +18,9 @@ Target constants:
 
 ## Step 1 — Read current state
 
+*(CLI shortcut for local runs: `./scripts/csp-triage.py status` and
+`./scripts/csp-triage.py triage <app>` automate steps 1–4.)*
+
 `github-mcp_get_file_contents` with `owner: jhart99`, `repo: home-ops`,
 `path: kubernetes/apps/<ns>/<app>/app/helmrelease.yaml` (or the app's
 `httproute.yaml` for raw-routed apps), `ref: main`.
@@ -25,11 +28,12 @@ Target constants:
 Parse from the app rule's `Content-Security-Policy-Report-Only` value:
 
 - the **directive map** (each `source-list: 'value'` pair, including the
-  `report-to csp-endpoint; report-uri /__csp-collector` tail), and
-- the **current policy version** from the collector route's
-  `X-CSP-Policy-Version` header value (`freshrss-csp-collector` HTTPRoute,
-  `RequestHeaderModifier set`). This integer is the authoritative
-  `policy_version` for steps 2-4.
+  `report-to csp-endpoint; report-uri https://csp-collector.${SECRET_DOMAIN}/ingest`
+  or `/__csp-collector` tail), and
+- the **current policy version** from `kubernetes/apps/observability/csp-collector/app/configmap.yaml`
+  (`apps.json` entry for the app's hostname), or from the app's legacy collector
+  `HTTPRoute` `X-CSP-Policy-Version` header if it uses a per-app route. This
+  integer is the authoritative `policy_version` for steps 2-4.
 
 If either is missing (app not onboarded), stop and report — do not draft a
 policy change for an app that has no edge injection.
@@ -70,8 +74,14 @@ external domains, pull the raw report context from VictoriaLogs:
 `victorialogs-mcp_query` (LogsQL; params `query`, `start`, `end`, `limit`):
 
 ```
-app:<target> policy_version:<current> (directive:"unsafe-inline" OR directive:"unsafe-eval") | fields timestamp, directive, blocked_origin, blocked_uri_raw, document_uri, script_sample, original_policy, disposition, msg
+app:<target> policy_version:<current> (blocked_origin:"unsafe-inline" OR blocked_origin:"unsafe-eval" OR blocked_origin:"invalid") | fields timestamp, directive, blocked_origin, blocked_uri_raw, document_uri, script_sample, original_policy, disposition, msg
 ```
+
+Note: `blocked_uri_raw` disambiguates `blocked_origin:"invalid"` hits (e.g.
+Chrome Reporting API sends bare `"data"` for `data:` or `"wasm-eval"` for
+WebAssembly requiring `'wasm-unsafe-eval'`). Also filter by `original_policy`
+if inspecting telemetry immediately after a version bump, since `apps.json`
+hot-reloads faster (~5s) than open browser tabs refresh.
 
 Use it to retrieve **`script_sample`** (CSP3 `sample`, 256-char truncated) and
 **`document_uri`** — these tell you *which inline script* and *which page*
@@ -95,18 +105,20 @@ Apply these rules mechanically:
 2. **Preserve verbatim**: `default-src 'none'` during Report-Only discovery
    (at promotion to enforced CSP, repeated `'self'` directives may be
    simplified to `default-src 'self'; object-src 'none'`), the
-   `report-to csp-endpoint; report-uri /__csp-collector` tail, and the
-   `Reporting-Endpoints` header value.
+   `report-to csp-endpoint; report-uri https://csp-collector.${SECRET_DOMAIN}/ingest`
+   (or `/__csp-collector`) tail, and the `Reporting-Endpoints` header value.
 3. **Append `'report-sample'`** to source-list directives (e.g.
    `script-src`) when inline violations appear — that is what keeps CSP3
    `script_sample` populated for the next pass.
-4. **Increment `X-CSP-Policy-Version` by exactly 1** — in the collector
-   route's `RequestHeaderModifier set` value **and** keep it consistent with
-   the app rule's policy in the same change.
+4. **Increment `policy_version` by exactly 1** — in
+   `kubernetes/apps/observability/csp-collector/app/configmap.yaml` (`apps.json`,
+   or the legacy collector route's `X-CSP-Policy-Version`) in the same commit/PR.
+   Enforced in CI by `scripts/csp-check.py --diff-base`.
 5. **`'unsafe-inline'` and `'unsafe-eval'` on `script-src` are never automatic
    merges:** verify via VictoriaLogs and app source before proposing either.
    In particular, single-count `eval` reports can come from app CSP self-tests
-   (e.g. FreshRSS `main.js` testing `Function()`) or browser extensions.
+   (e.g. FreshRSS `main.js` testing `Function()`) or browser extensions, and
+   `blocked_uri_raw:"wasm-eval"` only needs `'wasm-unsafe-eval'` (not `'unsafe-eval'`).
 6. **At promotion:** keep a matching or stricter `Content-Security-Policy-Report-Only`
    header in `set` alongside `Content-Security-Policy` so Envoy Gateway's
    `addIfAbsent` fleet baseline does not re-attach and emit `envoy-baseline`
