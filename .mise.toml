@@ -10,7 +10,7 @@ krew = "https://github.com/soupglasses/mise-krew"
 [tools]
 "python" = "3.15.3"
 "pipx:makejinja" = "2.9.2"
-"aqua:postfinance/topf" = "0.6.2"
+"aqua:postfinance/topf" = "0.7.0"
 "aqua:cilium/cilium-cli" = "0.20.3"
 "aqua:cli/cli" = "2.108.0"
 "aqua:cloudflare/cloudflared" = "2026.12.2"
