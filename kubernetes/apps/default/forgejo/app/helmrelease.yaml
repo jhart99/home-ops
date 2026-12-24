@@ -14,7 +14,7 @@ spec:
     image:
       registry: code.forgejo.org
       repository: forgejo/forgejo
-      tag: 17.0.4
+      tag: 17.0.5
       rootless: true
     containerSecurityContext:
       allowPrivilegeEscalation: false
