@@ -24,8 +24,8 @@ customization:
     officialExtensions:
       - siderolabs/binfmt-misc
       - siderolabs/mellanox-mstflint
-      - siderolabs/nonfree-kmod-nvidia-lts
-      - siderolabs/nvidia-container-toolkit-lts
+      - siderolabs/nonfree-kmod-nvidia-production
+      - siderolabs/nvidia-container-toolkit-production
       - siderolabs/nvidia-gdrdrv-device
       - siderolabs/util-linux-tools
   bootloader: grub
