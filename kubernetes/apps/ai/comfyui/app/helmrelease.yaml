@@ -102,7 +102,6 @@ spec:
                 memory: 16Gi
 
     defaultPodOptions:
-      runtimeClassName: nvidia
       nodeSelector:
         kubernetes.io/arch: arm64
       securityContext:
