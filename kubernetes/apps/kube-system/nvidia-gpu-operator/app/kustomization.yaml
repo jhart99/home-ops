@@ -6,4 +6,5 @@ resources:
   - ./helmrelease.yaml
   - ./helmrepository.yaml
   - ./networkpolicies.yaml
+  - ./nvidia-device-nodes.yaml
   - ./time-sharing-config.yaml
