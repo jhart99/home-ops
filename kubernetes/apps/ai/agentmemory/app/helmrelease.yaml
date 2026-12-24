@@ -30,7 +30,7 @@ spec:
           app:
             image:
               repository: ghcr.io/joryirving/agentmemory
-              tag: 0.9.39@sha256:83b85a7e8ef045842716d159b4a747d4186fd5a7829031a0af5c3df6c1f28add
+              tag: 0.9.40@sha256:11b68df4e8f84e0be3aef52f763d9c676f347ac559fff8220b261dd43554c173
             command:
               - /usr/bin/catatonit
               - --
