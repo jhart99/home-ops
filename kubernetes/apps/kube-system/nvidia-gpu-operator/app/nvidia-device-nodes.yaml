@@ -26,7 +26,7 @@ spec:
       terminationGracePeriodSeconds: 5
       containers:
         - name: device-nodes
-          image: docker.io/library/busybox:1.37.0
+          image: docker.io/library/busybox:1.38.0
           securityContext:
             privileged: true
           command:
