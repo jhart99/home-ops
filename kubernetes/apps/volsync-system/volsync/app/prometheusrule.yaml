@@ -27,3 +27,16 @@ spec:
           for: 5m
           labels:
             severity: critical
+
+        - alert: VolSyncJobRunningTooLong
+          expr: |-
+            (time() - kube_job_created{job_name=~"volsync-src-.+|kopia-maint-.+"}) > 1800
+            and kube_job_status_active{job_name=~"volsync-src-.+|kopia-maint-.+"} == 1
+          annotations:
+            summary: >-
+              VolSync job {{ $labels.namespace }}/{{ $labels.job_name }} has been running for {{ $value | humanizeDuration }}
+            description: >-
+              The mover job has been active far longer than a normal kopia backup or maintenance run. This usually means the pod is hung (for example on the NFS repository mount) rather than still backing up. Check the pod logs; if frozen at the same log line, delete the job and pod so VolSync recreates it.
+          for: 5m
+          labels:
+            severity: critical
