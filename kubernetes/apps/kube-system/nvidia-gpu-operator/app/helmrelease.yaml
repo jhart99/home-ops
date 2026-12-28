@@ -44,6 +44,7 @@ spec:
       enabled: false
       nodefeaturerules: true
     operator:
+      defaultRuntime: containerd
       runtimeClass: ""
     toolkit:
       enabled: false
