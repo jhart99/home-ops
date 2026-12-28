@@ -43,5 +43,7 @@ spec:
     nfd:
       enabled: false
       nodefeaturerules: true
+    operator:
+      runtimeClass: ""
     toolkit:
       enabled: false
