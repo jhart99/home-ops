@@ -1,0 +1,54 @@
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/monitoring.coreos.com/prometheusrule_v1.json
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: node-rules
+spec:
+  groups:
+    - name: node.rules
+      rules:
+        - alert: NodeMemoryNearlyExhausted
+          expr: |-
+            (100 * node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes) * on(instance) group_left(nodename) node_uname_info < 10
+          for: 30m
+          annotations:
+            summary: >-
+              Node {{ $labels.nodename }} has only {{ $value | humanize }}% memory available
+            description: >-
+              kubelet hard-evicts pods once memory.available drops below 100Mi.
+              This condition began on talos-worker-5 five days before the node
+              saturated, so it is the early warning for a kernel slab leak or a
+              GPU workload that grew into the node.
+          labels:
+            severity: warning
+
+        - alert: NodeMemoryCritical
+          expr: |-
+            (100 * node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes) * on(instance) group_left(nodename) node_uname_info < 2
+          for: 15m
+          annotations:
+            summary: >-
+              Node {{ $labels.nodename }} has only {{ $value | humanize }}% memory available
+            description: >-
+              Within hours of the kubelet evicting pods from this node. No swap
+              is configured, so there is no cushion between this point and the
+              first eviction.
+          labels:
+            severity: critical
+
+        - alert: NodeKernelSlabUnreclaimableHigh
+          expr: |-
+            node_memory_SUnreclaim_bytes * on(instance) group_left(nodename) node_uname_info > 4e9
+          for: 1h
+          annotations:
+            summary: >-
+              Node {{ $labels.nodename }} holds {{ $value | humanize10 }}B of unreclaimable kernel slab
+            description: >-
+              Healthy nodes in this cluster sit below 2.5GB. A steady climb is a
+              kernel or driver slab leak: it consumed 21.7GB on talos-worker-5
+              over nine days and took that node from 83% to 99.5% used while
+              every cgroup on it stayed flat. Unreclaimable slab cannot be
+              recovered without a node reboot.
+          labels:
+            severity: warning
