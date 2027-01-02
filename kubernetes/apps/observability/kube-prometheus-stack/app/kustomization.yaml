@@ -8,4 +8,5 @@ resources:
   - ./helmrelease.yaml
   - ./networkpolicies.yaml
   - ./ocirepository.yaml
+  - ./prometheusrule.yaml
   - ./secret.sops.yaml
